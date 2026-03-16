@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, HttpUrl, ConfigDict
 
 
 # Category: sleep, meditation, sound. Scene tags: nap, focus, breathe (comma-sep).
@@ -31,8 +31,7 @@ class AudioUpdate(BaseModel):
 class AudioOut(AudioBase):
     id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AudioListResponse(BaseModel):

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class SysUserCreate(BaseModel):
@@ -15,8 +15,7 @@ class SysUserOut(BaseModel):
     status: int
     roles: list[str] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SysUserListResponse(BaseModel):
@@ -34,8 +33,7 @@ class SysRoleOut(BaseModel):
     role_name: str
     role_code: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SysRoleListResponse(BaseModel):
@@ -52,8 +50,7 @@ class SysPermissionOut(BaseModel):
     perm_name: str
     perm_code: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SysPermissionListResponse(BaseModel):

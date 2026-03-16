@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class AppUserCreate(BaseModel):
@@ -22,6 +22,5 @@ class AppUserOut(BaseModel):
     device_sn: str | None = None
     device_mac: str | None = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 

@@ -133,9 +133,15 @@ def end_activity(
     if data.duration_min is not None:
         record.duration_min = data.duration_min
     elif record.start_time:
+        if record.start_time.tzinfo is None:
+            record.start_time = record.start_time.replace(tzinfo=timezone.utc)
         delta = record.end_time - record.start_time
         record.duration_min = int(delta.total_seconds() / 60)
-    record.status = data.status if data.status in (STATUS_COMPLETED, STATUS_TERMINATED) else STATUS_COMPLETED
+    record.status = (
+        data.status
+        if data.status in (STATUS_COMPLETED, STATUS_TERMINATED)
+        else STATUS_COMPLETED
+    )
     record = crud.update_activity_record(db, record)
     return UserActivityRecordOut.model_validate(record)
 

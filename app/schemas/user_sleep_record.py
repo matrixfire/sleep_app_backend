@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, HttpUrl, ConfigDict
 
 
 class UserSleepRecordCreate(BaseModel):
@@ -22,8 +22,7 @@ class UserSleepRecordOut(BaseModel):
     raw_data_url: HttpUrl
     analysis_result: str | None = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserSleepRecordListResponse(BaseModel):

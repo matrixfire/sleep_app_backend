@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 # status: 0 = in progress, 1 = completed, 2 = terminated early
@@ -25,8 +25,7 @@ class UserActivityRecordOut(BaseModel):
     duration_min: int | None
     status: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserActivityListResponse(BaseModel):
