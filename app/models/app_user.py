@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import BigInteger, DateTime, String
+from sqlalchemy import BigInteger, Date, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -23,4 +23,9 @@ class AppUser(Base):
     register_time: Mapped[object] = mapped_column(DateTime, nullable=False, default=_utcnow)
     device_sn: Mapped[str | None] = mapped_column(String(50), nullable=True)
     device_mac: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # Optional profile fields for user info screen
+    avatar_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    gender: Mapped[str | None] = mapped_column(String(10), nullable=True)  # e.g. "male", "female", "other"
+    birthday: Mapped[date | None] = mapped_column(Date, nullable=True)
+    constellation: Mapped[str | None] = mapped_column(String(20), nullable=True)
 

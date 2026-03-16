@@ -1,5 +1,5 @@
 from app.schemas.audio import AudioBase, AudioCreate, AudioListResponse, AudioOut, AudioUpdate
-from app.schemas.app_user import AppUserCreate, AppUserOut
+from app.schemas.app_user import AppUserCreate, AppUserOut, AppUserUpdate
 from app.schemas.auth import AppLoginRequest, LoginRequest, Message, Token, TokenPayload, UserBase, UserWithPerms
 from app.schemas.rbac_admin import (
     MessageOut,
@@ -40,6 +40,7 @@ __all__ = [
     "AudioUpdate",
     "AppUserCreate",
     "AppUserOut",
+    "AppUserUpdate",
     "AppLoginRequest",
     "LoginRequest",
     "Message",

@@ -11,6 +11,7 @@ from app.crud.app_user import (
     get_app_user_by_mobile,
     get_app_user_by_wechat_openid,
     list_app_users,
+    update_app_user_profile,
 )
 from app.crud.rbac import (
     create_permission,
@@ -59,6 +60,7 @@ __all__ = [
     "get_app_user_by_mobile",
     "get_app_user_by_wechat_openid",
     "list_app_users",
+    "update_app_user_profile",
     "create_permission",
     "create_role",
     "create_user",

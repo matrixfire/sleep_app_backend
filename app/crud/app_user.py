@@ -44,3 +44,29 @@ def list_app_users(db: Session, page: int, size: int) -> Tuple[int, list[AppUser
     items = db.execute(stmt).scalars().all()
     return total, items
 
+
+def update_app_user_profile(
+    db: Session,
+    user: AppUser,
+    *,
+    nickname: Optional[str] = None,
+    avatar_url: Optional[str] = None,
+    gender: Optional[str] = None,
+    birthday = None,
+    constellation: Optional[str] = None,
+) -> AppUser:
+    if nickname is not None:
+        user.nickname = nickname
+    if avatar_url is not None:
+        user.avatar_url = avatar_url
+    if gender is not None:
+        user.gender = gender
+    if birthday is not None:
+        user.birthday = birthday
+    if constellation is not None:
+        user.constellation = constellation
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+

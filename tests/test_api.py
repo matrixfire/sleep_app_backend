@@ -113,6 +113,93 @@ def test_admin_endpoint_rejects_app_token(
 
 
 # ---------------------------------------------------------------------------
+# Admin RBAC grant / revoke tests
+# ---------------------------------------------------------------------------
+
+
+def test_rbac_admin_can_assign_and_revoke_role_and_permission(
+    client: TestClient, admin_token: str
+) -> None:
+    """
+    End-to-end RBAC test:
+    - create a permission and a role
+    - assign permission to role
+    - create a regular admin user
+    - assign role to that user
+    - revoke role from user
+    - revoke permission from role
+    """
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    # Create permission (use test-only code to avoid clashes with existing data)
+    perm_code = "reports:view:testcase"
+    perm_resp = client.post(
+        "/api/v1/admin/rbac/permissions",
+        json={"perm_name": "View reports", "perm_code": perm_code},
+        headers=headers,
+    )
+    assert perm_resp.status_code in (200, 201), perm_resp.text
+    perm_body = perm_resp.json()
+    assert perm_body["perm_code"] == perm_code
+
+    # Create role (use test-only code)
+    role_code = "report_admin_testcase"
+    role_resp = client.post(
+        "/api/v1/admin/rbac/roles",
+        json={"role_name": "Report Admin", "role_code": role_code},
+        headers=headers,
+    )
+    assert role_resp.status_code in (200, 201), role_resp.text
+    role_body = role_resp.json()
+    assert role_body["role_code"] == role_code
+
+    # Assign permission to role
+    assign_perm_resp = client.post(
+        f"/api/v1/admin/rbac/roles/{role_code}/permissions/{perm_code}",
+        headers=headers,
+    )
+    assert assign_perm_resp.status_code == 200, assign_perm_resp.text
+
+    # Create a new regular admin user (test-only username)
+    username = "reporter1_testcase"
+    user_resp = client.post(
+        "/api/v1/admin/rbac/users",
+        json={"username": username, "password": "reporter123", "status": 1},
+        headers=headers,
+    )
+    assert user_resp.status_code in (200, 201), user_resp.text
+    user_body = user_resp.json()
+    user_id = user_body["id"]
+
+    # Assign role to user
+    assign_role_resp = client.post(
+        f"/api/v1/admin/rbac/users/{user_id}/roles/{role_code}",
+        headers=headers,
+    )
+    assert assign_role_resp.status_code == 200, assign_role_resp.text
+    msg1 = assign_role_resp.json()["message"]
+    assert "assigned" in msg1.lower()
+
+    # Revoke role from user
+    revoke_role_resp = client.delete(
+        f"/api/v1/admin/rbac/users/{user_id}/roles/{role_code}",
+        headers=headers,
+    )
+    assert revoke_role_resp.status_code == 200, revoke_role_resp.text
+    msg2 = revoke_role_resp.json()["message"]
+    assert "revoked" in msg2.lower()
+
+    # Revoke permission from role
+    revoke_perm_resp = client.delete(
+        f"/api/v1/admin/rbac/roles/{role_code}/permissions/{perm_code}",
+        headers=headers,
+    )
+    assert revoke_perm_resp.status_code == 200, revoke_perm_resp.text
+    msg3 = revoke_perm_resp.json()["message"]
+    assert "revoked" in msg3.lower()
+
+
+# ---------------------------------------------------------------------------
 # App auth & app-facing API tests
 # ---------------------------------------------------------------------------
 
@@ -146,6 +233,34 @@ def test_app_me_with_token(client: TestClient, app_token: str) -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert "id" in body
+    # New profile fields should be present (may be null)
+    assert "nickname" in body
+    assert "avatar_url" in body
+    assert "gender" in body
+    assert "birthday" in body
+    assert "constellation" in body
+
+
+def test_app_update_profile(client: TestClient, app_token: str) -> None:
+    headers = {"Authorization": f"Bearer {app_token}"}
+
+    payload = {
+        "nickname": "小眠",
+        "avatar_url": "https://example.com/avatar.png",
+        "gender": "male",
+        "birthday": "1990-01-02",
+        "constellation": "摩羯座",
+    }
+
+    resp = client.patch(
+        "/api/v1/app/auth/me",
+        json=payload,
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    for key, value in payload.items():
+        assert body[key] == value
 
 
 def test_app_audios_with_token(client: TestClient, app_token: str) -> None:
@@ -199,9 +314,7 @@ def test_app_activity_flow_start_end(client: TestClient, app_token: str) -> None
 
 
 
-
 '''
-
 目前测试了以下这些事情：
 
 ### 管理员后台测试（5个）
@@ -221,6 +334,16 @@ def test_app_activity_flow_start_end(client: TestClient, app_token: str) -> None
 10. **测试正常查音频**：登录后，能正常刷出App里的音频列表。
 11. **测试公开内容**：“每日金句”是公开的，测试它是不是不登录也能正常访问。
 12. **测试打卡流程**：完整测试一次“开始某项活动（比如睡觉）”和“结束活动”的功能，看看状态是不是记录对了。
+
+### 新增单元测试：RBAC 权限角色测试
+
+13. **RBAC 权限管理流程**：完整测试一次 RBAC 权限分配和回收（创建权限、角色，分配权限到角色，创建普通管理员，赋角色给用户，再回收角色和权限），确保管理员的角色和权限逻辑正确实现。
+
+### 新增单元测试：app用户 profile 字段
+14. **测试 app 用户信息 profile 字段写入与读取**：
+    - 注册登录新用户时，携带头像、性别、生日、星座等新加 profile 字段，能正确写入数据库
+    - 登录后访问“我的主页”，上述字段能正常返回，且与写入一致
+'''
 
 ---
 

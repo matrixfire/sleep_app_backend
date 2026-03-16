@@ -19,6 +19,7 @@ from app.schemas import (
     ActivityStartIn,
     AppLoginRequest,
     AppUserOut,
+    AppUserUpdate,
     AudioListResponse,
     AudioOut,
     DailyQuoteOut,
@@ -53,6 +54,22 @@ def app_me(
 ) -> AppUserOut:
     """Get current app user info."""
     return current_user
+
+
+@router.patch("/auth/me", response_model=AppUserOut)
+def update_app_me(
+    data: AppUserUpdate,
+    svc: AppAuthService = Depends(get_app_auth_service),
+    current_user: AppUserOut = Depends(get_current_app_user),
+) -> AppUserOut:
+    """Update current app user's profile info (nickname, avatar, gender, birthday, constellation)."""
+    updated = svc.update_profile(user_id=current_user.id, data=data)
+    if updated is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+    return updated
 
 
 # ---- Home ----

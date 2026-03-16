@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app import crud
 from app.core.security import create_access_token
 from app.models import AppUser
-from app.schemas import AppUserOut, Token
+from app.schemas import AppUserOut, AppUserUpdate, Token
 
 
 class AppAuthService:
@@ -44,4 +44,20 @@ class AppAuthService:
         user = crud.get_app_user(self.db, user_id)
         if not user:
             return None
+        return AppUserOut.model_validate(user)
+
+    def update_profile(self, user_id: int, data: AppUserUpdate) -> AppUserOut:
+        """Update current app user's profile fields."""
+        user = crud.get_app_user(self.db, user_id)
+        if not user:
+            return None
+        user = crud.update_app_user_profile(
+            self.db,
+            user,
+            nickname=data.nickname,
+            avatar_url=data.avatar_url,
+            gender=data.gender,
+            birthday=data.birthday,
+            constellation=data.constellation,
+        )
         return AppUserOut.model_validate(user)
