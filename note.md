@@ -337,4 +337,62 @@ SELECT * FROM sys_role_perm;
 
 ---
 
-### If you want, tell me which DB tool you’ll use (Workbench/DBeaver/CLI), and I’ll give you the exact SQL for “remove `audio:update` from SUPER_ADMIN” and “add it back” based on your actual table schema.
+
+
+Got it! Skipping the syntax lesson completely. 
+
+Here is exactly what that script is doing behind the scenes, followed by how you can achieve the exact same thing manually in your own terminal.
+
+### **The Big Picture**
+This file is a one-click setup and start button for a Python web backend (specifically for a project called `sleep_app_backend`). It handles all the tedious prep work so your colleague doesn't have to type out a bunch of commands every time they want to run their code.
+
+### **What It Actually Does (Step-by-Step)**
+1. **Keeps the Window Open:** If you double-click the file, it forces the command prompt to stay open. This way, if the app crashes, the window doesn't immediately disappear before you can read the error.
+2. **Finds the Project Folder:** It makes sure the terminal is looking at the exact folder where this file lives, so it doesn't accidentally install things in the wrong place.
+3. **Creates a Python Sandbox:** It checks if a Python "Virtual Environment" (a little isolated sandbox for this specific project) exists. If it doesn't, it builds one from scratch.
+4. **Installs the Requirements:** It uses a list called `requirements.txt` to download and install all the necessary Python packages this app needs to survive. 
+5. **Preps the Database:** It runs a script to set up a MySQL database (creating tables, maybe a default admin user). If MySQL isn't running on your computer, it will spit out a warning but still try to turn the server on anyway.
+6. **Starts the Server:** Finally, it boots up the web server (using a tool called Uvicorn) on port `8000`. It also turns on "reload" mode, meaning if your colleague changes any code, the server will instantly restart itself to show the changes.
+
+---
+
+### **How to Do This Manually in Your Terminal**
+If you don't want to use his BAT file and want to run this yourself in Command Prompt or PowerShell, just open your terminal and run these commands one by one:
+
+**1. Navigate to the project folder:**
+```cmd
+cd \path\to\the\sleep_app_backend\folder
+```
+
+**2. Create the virtual environment (You only need to do this once):**
+```cmd
+python -m venv .venv
+```
+
+**3. Activate the virtual environment:**
+*(Notice how your terminal prompt will change to show `(.venv)` at the front)*
+```cmd
+.\.venv\Scripts\activate
+```
+
+**4. Install the dependencies (You only need to do this once, or if requirements.txt changes):**
+```cmd
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+**5. Initialize the database:**
+```cmd
+python -m app.scripts.init_db
+```
+
+**6. Start the server:**
+```cmd
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+---
+
+To stop the server when you are done, you just press **Ctrl + C** in your terminal.
+
+Would you like me to show you how to check if MySQL is installed and running on your machine so you don't run into errors on step 5?
