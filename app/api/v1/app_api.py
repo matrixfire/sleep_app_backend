@@ -18,6 +18,7 @@ from app.schemas import (
     ActivityEndIn,
     ActivityStartIn,
     AppLoginRequest,
+    WechatMiniLoginRequest,
     AppUserOut,
     AppUserUpdate,
     AudioListResponse,
@@ -46,6 +47,15 @@ def app_login(
             detail="Provide phone or wechat_openid",
         )
     return token
+
+
+@router.post("/auth/wechat-mini-login", response_model=Token)
+def app_wechat_mini_login(
+    data: WechatMiniLoginRequest,
+    svc: AppAuthService = Depends(get_app_auth_service),
+) -> Token:
+    """WeChat mini program login: exchange code for openid, then issue our JWT."""
+    return svc.login_wechat_mini(code=data.code)
 
 
 @router.get("/auth/me", response_model=AppUserOut)

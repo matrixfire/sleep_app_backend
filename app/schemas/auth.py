@@ -27,6 +27,10 @@ class AppLoginRequest(BaseModel):
     wechat_openid: str | None = None
 
 
+class WechatMiniLoginRequest(BaseModel):
+    code: str
+
+
 class UserBase(BaseModel):
     id: int
     username: str

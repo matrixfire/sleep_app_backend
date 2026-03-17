@@ -1,6 +1,15 @@
 from app.schemas.audio import AudioBase, AudioCreate, AudioListResponse, AudioOut, AudioUpdate
 from app.schemas.app_user import AppUserCreate, AppUserOut, AppUserUpdate
-from app.schemas.auth import AppLoginRequest, LoginRequest, Message, Token, TokenPayload, UserBase, UserWithPerms
+from app.schemas.auth import (
+    AppLoginRequest,
+    LoginRequest,
+    Message,
+    Token,
+    TokenPayload,
+    UserBase,
+    UserWithPerms,
+    WechatMiniLoginRequest,
+)
 from app.schemas.rbac_admin import (
     MessageOut,
     SysPermissionCreate,
@@ -42,6 +51,7 @@ __all__ = [
     "AppUserOut",
     "AppUserUpdate",
     "AppLoginRequest",
+    "WechatMiniLoginRequest",
     "LoginRequest",
     "Message",
     "Token",

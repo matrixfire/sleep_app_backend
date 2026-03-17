@@ -29,6 +29,10 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: list[str] = []
 
+    # WeChat Mini Program login (jscode2session)
+    WECHAT_MINI_APPID: str | None = None
+    WECHAT_MINI_SECRET: str | None = None
+
     @property
     def SQLALCHEMY_DATABASE_URI(self) -> str:
         # mysql+pymysql://user:pass@host:port/db?charset=utf8mb4

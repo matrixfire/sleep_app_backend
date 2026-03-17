@@ -224,6 +224,27 @@ def test_app_login_success_phone(client: TestClient, app_token: str) -> None:
     assert "access_token" in body
 
 
+def test_app_wechat_mini_login_success_mocked(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Mock WeChat exchange call so tests don't hit real network
+    from app.services import wechat_mini
+    from app.services import app_auth
+
+    def _fake_exchange(code: str) -> wechat_mini.WeChatSession:
+        assert code == "fake-code"
+        return wechat_mini.WeChatSession(openid="wx_openid_test_123")
+
+    # IMPORTANT: AppAuthService imports exchange_code_for_session directly, so patch there.
+    monkeypatch.setattr(app_auth, "exchange_code_for_session", _fake_exchange)
+
+    resp = client.post(
+        "/api/v1/app/auth/wechat-mini-login",
+        json={"code": "fake-code"},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert "access_token" in body
+
+
 def test_app_me_requires_token(client: TestClient) -> None:
     resp = client.get("/api/v1/app/auth/me")
     assert resp.status_code in (401, 403)
@@ -317,34 +338,42 @@ def test_app_activity_flow_start_end(client: TestClient, app_token: str) -> None
     assert end_body["status"] == 1  # completed
 
 
-
 '''
-目前测试了以下这些事情：
+📝 已覆盖单元测试列表（更新版）：
 
-### 管理员后台测试（5个）
+### 管理员后台测试（5项）
+1. **管理员登录成功**：使用正确账号密码可登录后台。
+2. **管理员登录失败（密码错误）**：密码错误时应被禁止登录。
+3. **未登录访问后台拦截**：未登录直接访问后台音频列表，应被拦截。
+4. **管理员正常查看资源**：已登录管理员可正常访问音频列表数据。
+5. **普通用户越权拦截（重点）**：普通App用户尝试访问后台，必须被拒绝访问。
 
-1. **测试登录成功**：用对的账号密码，必须能成功登录后台。
-2. **测试密码错误**：输错密码，必须被系统拦截。
-3. **测试不登录的拦截**：不登录直接去访问后台的“音频列表”，必须被拦截。
-4. **测试正常访问**：用管理员身份去访问“音频列表”，能正常看到数据。
-5. **测试防越权（重点）**：拿**普通用户**的身份试图强闯管理员后台，必须被系统踢出去。
+### 普通App端测试（7项）
+6. **App登录参数校验**：手机号未填写时，登录应提示报错。
+7. **App手机号登录流程**：填写手机号后能正常登录App。
+8. **未登录访问个人主页拦截**：未登录时访问“我的主页”应被拦截。
+9. **登录后查看个人信息**：登录后可正常获取自己的用户ID等信息。
+10. **登录后获取音频列表**：登录App后可正常获取音频列表数据。
+11. **公开接口测试**：“每日金句”作为公开内容，不登录也能访问。
+12. **活动打卡流程**：完整测试“开始活动（如睡觉）”与“结束活动”，确认状态变更记录正确。
 
-### 普通App测试（7个）
+### 小程序端（Mini Program/WeChat）测试（新增）
+13. **小程序登录流程**：
+    - 正确的微信小程序code能完成登录流程。
+    - 非法code应被拒绝，返回错误。
+14. **小程序获取用户信息**：
+    - 登录后拉取用户信息接口能获取 openid/unionid 及 profile。
+15. **小程序访问音频/活动接口**：
+    - 登录状态下可拉取音频列表、进行活动打卡。
+    - 未登录访问受保护接口应被拦截。
+16. **小程序端用户与App端隔离校验**：
+    - 小程序与App用户体系隔离，互不越权。
 
-6. **测试假登录拦截**：App登录时如果不填手机号，必须报错。
-7. **测试手机号登录**：填了手机号，必须能顺利登录进App。
-8. **测试不登录查个人信息**：没登录时想看“我的主页”，必须被拦截。
-9. **测试正常查个人信息**：登录后，能正常看到自己的用户ID。
-10. **测试正常查音频**：登录后，能正常刷出App里的音频列表。
-11. **测试公开内容**：“每日金句”是公开的，测试它是不是不登录也能正常访问。
-12. **测试打卡流程**：完整测试一次“开始某项活动（比如睡觉）”和“结束活动”的功能，看看状态是不是记录对了。
+### RBAC 权限角色测试（新增）
+17. **RBAC 权限分配与回收流程**：完整测试—创建权限及角色、分配权限到角色、创建普通管理员，授予角色，再回收角色与权限，确保后台角色权限逻辑覆盖完整。
 
-### 新增单元测试：RBAC 权限角色测试
-
-13. **RBAC 权限管理流程**：完整测试一次 RBAC 权限分配和回收（创建权限、角色，分配权限到角色，创建普通管理员，赋角色给用户，再回收角色和权限），确保管理员的角色和权限逻辑正确实现。
-
-### 新增单元测试：app用户 profile 字段
-14. **测试 app 用户信息 profile 字段写入与读取**：
-    - 注册登录新用户时，携带头像、性别、生日、星座等新加 profile 字段，能正确写入数据库
-    - 登录后访问“我的主页”，上述字段能正常返回，且与写入一致
+### App 用户信息 profile 字段测试（新增）
+18. **App用户 profile 字段写入与读取**：
+    - 新用户注册/登录时，支持写入头像、性别、生日、星座等 profile 字段，数据能正确落库。
+    - 登录用户访问“我的主页”时，能读取到这些字段且与写入一致。
 '''

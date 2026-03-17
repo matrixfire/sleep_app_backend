@@ -8,6 +8,7 @@ from app import crud
 from app.core.security import create_access_token
 from app.models import AppUser
 from app.schemas import AppUserOut, AppUserUpdate, Token
+from app.services.wechat_mini import exchange_code_for_session
 
 
 class AppAuthService:
@@ -38,6 +39,11 @@ class AppAuthService:
             extra_claims={"user_type": "app"},
         )
         return Token(access_token=token)
+
+    def login_wechat_mini(self, code: str) -> Token:
+        """Login via WeChat mini-program code -> openid -> our JWT."""
+        session = exchange_code_for_session(code)
+        return self.login(wechat_openid=session.openid)  # type: ignore[return-value]
 
     def get_me(self, user_id: int) -> AppUserOut | None:
         """Load app user by id for /auth/me."""
