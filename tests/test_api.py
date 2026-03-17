@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from typing import Generator
 
 import pytest
@@ -131,8 +132,11 @@ def test_rbac_admin_can_assign_and_revoke_role_and_permission(
     """
     headers = {"Authorization": f"Bearer {admin_token}"}
 
-    # Create permission (use test-only code to avoid clashes with existing data)
-    perm_code = "reports:view:testcase"
+    # Unique suffix so this test never clashes with leftover data from previous runs
+    suffix = uuid.uuid4().hex[:8]
+
+    # Create permission
+    perm_code = f"reports:view:testcase:{suffix}"
     perm_resp = client.post(
         "/api/v1/admin/rbac/permissions",
         json={"perm_name": "View reports", "perm_code": perm_code},
@@ -142,8 +146,8 @@ def test_rbac_admin_can_assign_and_revoke_role_and_permission(
     perm_body = perm_resp.json()
     assert perm_body["perm_code"] == perm_code
 
-    # Create role (use test-only code)
-    role_code = "report_admin_testcase"
+    # Create role
+    role_code = f"report_admin_testcase_{suffix}"
     role_resp = client.post(
         "/api/v1/admin/rbac/roles",
         json={"role_name": "Report Admin", "role_code": role_code},
@@ -160,8 +164,8 @@ def test_rbac_admin_can_assign_and_revoke_role_and_permission(
     )
     assert assign_perm_resp.status_code == 200, assign_perm_resp.text
 
-    # Create a new regular admin user (test-only username)
-    username = "reporter1_testcase"
+    # Create a new regular admin user
+    username = f"reporter1_testcase_{suffix}"
     user_resp = client.post(
         "/api/v1/admin/rbac/users",
         json={"username": username, "password": "reporter123", "status": 1},
@@ -343,10 +347,4 @@ def test_app_activity_flow_start_end(client: TestClient, app_token: str) -> None
 14. **测试 app 用户信息 profile 字段写入与读取**：
     - 注册登录新用户时，携带头像、性别、生日、星座等新加 profile 字段，能正确写入数据库
     - 登录后访问“我的主页”，上述字段能正常返回，且与写入一致
-'''
-
----
-
-
-
 '''
