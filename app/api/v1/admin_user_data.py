@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_user
 from app.schemas import (
     AppUserCreate,
+    AppUserListResponse,
     AppUserOut,
+    UserActivityListResponse,
     UserAudioPlaybackCreate,
     UserAudioPlaybackListResponse,
     UserAudioPlaybackOut,
@@ -28,12 +30,33 @@ def get_user_data_service(
     return UserDataService(db=db, current_user=current_user)
 
 
+@router.get("", response_model=AppUserListResponse)
+def list_app_users(
+    page: int = 1,
+    size: int = 20,
+    svc: UserDataService = Depends(get_user_data_service),
+) -> AppUserListResponse:
+    """List app users (phone/mini-program) with pagination. Requires app_user:read."""
+    return svc.list_app_users(page=page, size=size)
+
+
 @router.post("", response_model=AppUserOut, status_code=status.HTTP_201_CREATED)
 def create_app_user(
     data: AppUserCreate,
     svc: UserDataService = Depends(get_user_data_service),
 ) -> AppUserOut:
     return svc.create_app_user(data)
+
+
+@router.get("/{user_id}/activities", response_model=UserActivityListResponse)
+def list_user_activities(
+    user_id: int,
+    page: int = 1,
+    size: int = 20,
+    svc: UserDataService = Depends(get_user_data_service),
+) -> UserActivityListResponse:
+    """List activity records (sleep/nap/focus/breathe) for an app user. Requires app_user:read."""
+    return svc.list_activity_records(user_id=user_id, page=page, size=size)
 
 
 @router.get("/{user_id}/sleep-records", response_model=UserSleepRecordListResponse)
@@ -76,4 +99,13 @@ def create_playback(
     svc: UserDataService = Depends(get_user_data_service),
 ) -> UserAudioPlaybackOut:
     return svc.create_playback(user_id=user_id, data=data)
+
+
+@router.get("/{user_id}", response_model=AppUserOut)
+def get_app_user(
+    user_id: int,
+    svc: UserDataService = Depends(get_user_data_service),
+) -> AppUserOut:
+    """Get one app user by id. Requires app_user:read."""
+    return svc.get_app_user(user_id=user_id)
 

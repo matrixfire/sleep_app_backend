@@ -9,7 +9,10 @@ from app import crud
 from app.models import AppUser, UserAudioPlayback, UserSleepRecord
 from app.schemas import (
     AppUserCreate,
+    AppUserListResponse,
     AppUserOut,
+    UserActivityListResponse,
+    UserActivityRecordOut,
     UserAudioPlaybackCreate,
     UserAudioPlaybackListResponse,
     UserAudioPlaybackOut,
@@ -54,6 +57,31 @@ class UserDataService:
         )
         obj = crud.create_app_user(self.db, obj)
         return AppUserOut.model_validate(obj)
+
+    def list_app_users(self, page: int, size: int) -> AppUserListResponse:
+        _ensure_permission(self.current_user, PERM_APP_USER_READ)
+        total, items = crud.list_app_users(self.db, page=page, size=size)
+        return AppUserListResponse(
+            total=total,
+            items=[AppUserOut.model_validate(u) for u in items],
+        )
+
+    def get_app_user(self, user_id: int) -> AppUserOut:
+        _ensure_permission(self.current_user, PERM_APP_USER_READ)
+        user = crud.get_app_user(self.db, user_id=user_id)
+        if user is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="App user not found")
+        return AppUserOut.model_validate(user)
+
+    def list_activity_records(self, user_id: int, page: int, size: int) -> UserActivityListResponse:
+        _ensure_permission(self.current_user, PERM_APP_USER_READ)
+        if crud.get_app_user(self.db, user_id=user_id) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="App user not found")
+        total, items = crud.list_activity_records(self.db, user_id=user_id, page=page, size=size)
+        return UserActivityListResponse(
+            total=total,
+            items=[UserActivityRecordOut.model_validate(x) for x in items],
+        )
 
     def list_sleep_records(self, user_id: int, page: int, size: int) -> UserSleepRecordListResponse:
         _ensure_permission(self.current_user, PERM_SLEEP_RECORD_READ)

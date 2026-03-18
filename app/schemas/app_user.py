@@ -40,3 +40,8 @@ class AppUserUpdate(BaseModel):
     birthday: date | None = None
     constellation: str | None = None
 
+
+class AppUserListResponse(BaseModel):
+    total: int
+    items: list[AppUserOut]
+

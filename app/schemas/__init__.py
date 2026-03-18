@@ -1,5 +1,5 @@
 from app.schemas.audio import AudioBase, AudioCreate, AudioListResponse, AudioOut, AudioUpdate
-from app.schemas.app_user import AppUserCreate, AppUserOut, AppUserUpdate
+from app.schemas.app_user import AppUserCreate, AppUserListResponse, AppUserOut, AppUserUpdate
 from app.schemas.auth import (
     AppLoginRequest,
     LoginRequest,
@@ -48,6 +48,7 @@ __all__ = [
     "AudioOut",
     "AudioUpdate",
     "AppUserCreate",
+    "AppUserListResponse",
     "AppUserOut",
     "AppUserUpdate",
     "AppLoginRequest",

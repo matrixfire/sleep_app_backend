@@ -204,6 +204,75 @@ def test_rbac_admin_can_assign_and_revoke_role_and_permission(
 
 
 # ---------------------------------------------------------------------------
+# Admin app user management (list / get / activities)
+# ---------------------------------------------------------------------------
+
+
+def test_admin_list_app_users(client: TestClient, admin_token: str) -> None:
+    """Admin can list app users (phone/mini-program) with pagination."""
+    resp = client.get(
+        "/api/v1/admin/users",
+        params={"page": 1, "size": 10},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert "total" in data
+    assert "items" in data
+    assert isinstance(data["items"], list)
+
+
+def test_admin_get_app_user(client: TestClient, admin_token: str, app_token: str) -> None:
+    """Admin can get one app user by id."""
+    me_resp = client.get(
+        "/api/v1/app/auth/me",
+        headers={"Authorization": f"Bearer {app_token}"},
+    )
+    assert me_resp.status_code == 200
+    user_id = me_resp.json()["id"]
+
+    resp = client.get(
+        f"/api/v1/admin/users/{user_id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["id"] == user_id
+    assert "nickname" in data
+    assert "mobile" in data
+
+
+def test_admin_get_app_user_activities(client: TestClient, admin_token: str, app_token: str) -> None:
+    """Admin can list activity records for an app user."""
+    me_resp = client.get(
+        "/api/v1/app/auth/me",
+        headers={"Authorization": f"Bearer {app_token}"},
+    )
+    assert me_resp.status_code == 200
+    user_id = me_resp.json()["id"]
+
+    resp = client.get(
+        f"/api/v1/admin/users/{user_id}/activities",
+        params={"page": 1, "size": 10},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert "total" in data
+    assert "items" in data
+    assert isinstance(data["items"], list)
+
+
+def test_admin_get_app_user_not_found(client: TestClient, admin_token: str) -> None:
+    """Admin gets 404 for non-existent app user id."""
+    resp = client.get(
+        "/api/v1/admin/users/999999999",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
 # App auth & app-facing API tests
 # ---------------------------------------------------------------------------
 
