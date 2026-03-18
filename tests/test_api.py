@@ -367,6 +367,41 @@ def test_app_audios_with_token(client: TestClient, app_token: str) -> None:
     assert "items" in body
 
 
+def test_admin_content_endpoints_basic(client: TestClient, admin_token: str) -> None:
+    """
+    Basic smoke test for new admin content endpoints:
+    - /admin/audios creates a content-backed audio item (compat endpoint)
+    - /admin/contents can list it
+    """
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    create_resp = client.post(
+        "/api/v1/admin/audios",
+        json={
+            "title": "Test Rain",
+            "category": "sound",
+            "scene_tags": "sleep,nap",
+            "cover_url": "https://example.com/cover.png",
+            "audio_url": "https://example.com/rain.mp3",
+            "duration": 120,
+        },
+        headers=headers,
+    )
+    assert create_resp.status_code in (200, 201), create_resp.text
+    created = create_resp.json()
+    assert "id" in created
+
+    list_resp = client.get(
+        "/api/v1/admin/contents",
+        params={"page": 1, "size": 10},
+        headers=headers,
+    )
+    assert list_resp.status_code == 200, list_resp.text
+    body = list_resp.json()
+    assert "items" in body
+    assert isinstance(body["items"], list)
+
+
 def test_app_daily_quote_public(client: TestClient) -> None:
     """
     Daily quote endpoint is public (no auth).
@@ -386,15 +421,27 @@ def test_app_activity_flow_start_end(client: TestClient, app_token: str) -> None
     """
     headers = {"Authorization": f"Bearer {app_token}"}
 
+    # Ensure we have at least one content item to select for sleep
+    audios_resp = client.get("/api/v1/app/audios", headers=headers)
+    assert audios_resp.status_code == 200, audios_resp.text
+    audios = audios_resp.json().get("items", [])
+    content_id = audios[0]["id"] if audios else None
+
     # Start
     start_resp = client.post(
         "/api/v1/app/activities/start",
-        json={"activity_type": "sleep"},
+        json={
+            "activity_type": "sleep",
+            "target_wake_time": "2030-01-01T08:00:00Z",
+            "content_id": content_id,
+        },
         headers=headers,
     )
     assert start_resp.status_code == 200
     start_body = start_resp.json()
     assert start_body["status"] == 0  # in progress
+    assert "target_wake_time" in start_body
+    assert start_body["content_id"] == content_id
 
     # End
     end_resp = client.post(
@@ -405,44 +452,43 @@ def test_app_activity_flow_start_end(client: TestClient, app_token: str) -> None
     assert end_resp.status_code == 200
     end_body = end_resp.json()
     assert end_body["status"] == 1  # completed
-
+    assert end_body["content_id"] == content_id
+    # MySQL stores datetimes without timezone; API may return without trailing "Z"
+    assert end_body["target_wake_time"].startswith("2030-01-01T08:00:00")
 
 '''
-📝 已覆盖单元测试列表（更新版）：
+📝 Unit Test Coverage Summary (Updated):
 
-### 管理员后台测试（5项）
-1. **管理员登录成功**：使用正确账号密码可登录后台。
-2. **管理员登录失败（密码错误）**：密码错误时应被禁止登录。
-3. **未登录访问后台拦截**：未登录直接访问后台音频列表，应被拦截。
-4. **管理员正常查看资源**：已登录管理员可正常访问音频列表数据。
-5. **普通用户越权拦截（重点）**：普通App用户尝试访问后台，必须被拒绝访问。
 
-### 普通App端测试（7项）
-6. **App登录参数校验**：手机号未填写时，登录应提示报错。
-7. **App手机号登录流程**：填写手机号后能正常登录App。
-8. **未登录访问个人主页拦截**：未登录时访问“我的主页”应被拦截。
-9. **登录后查看个人信息**：登录后可正常获取自己的用户ID等信息。
-10. **登录后获取音频列表**：登录App后可正常获取音频列表数据。
-11. **公开接口测试**：“每日金句”作为公开内容，不登录也能访问。
-12. **活动打卡流程**：完整测试“开始活动（如睡觉）”与“结束活动”，确认状态变更记录正确。
+### Admin Backend Tests
+1. **Admin Login Success:** Admin can log in to backend with valid credentials.
+2. **Admin Login Failure:** Incorrect password denied.
+3. **Intercept Unauthenticated Backend Access:** Cannot access backend audio list without login.
+4. **Admin Resource Access:** Authenticated admin accesses audio list.
+5. **App User Privilege Escalation Block:** App users are denied backend endpoints.
 
-### 小程序端（Mini Program/WeChat）测试（新增）
-13. **小程序登录流程**：
-    - 正确的微信小程序code能完成登录流程。
-    - 非法code应被拒绝，返回错误。
-14. **小程序获取用户信息**：
-    - 登录后拉取用户信息接口能获取 openid/unionid 及 profile。
-15. **小程序访问音频/活动接口**：
-    - 登录状态下可拉取音频列表、进行活动打卡。
-    - 未登录访问受保护接口应被拦截。
-16. **小程序端用户与App端隔离校验**：
-    - 小程序与App用户体系隔离，互不越权。
+### General App Tests
+6. **App Login Parameter Validation:** Missing phone yields error.
+7. **App Phone Login Flow:** User can login with phone number.
+8. **Profile Block Without Auth:** "My Profile" cannot be accessed unauthenticated.
+9. **Profile Access With Auth:** User sees own info/id after login.
+10. **Audio List Retrieval After Login:** Fetch audio list as logged in user.
+11. **Daily Quote (Public):** Quote API accessible unauthenticated.
+12. **Activity Start/End Flow:** Sleep activity start/end end-to-end.
 
-### RBAC 权限角色测试（新增）
-17. **RBAC 权限分配与回收流程**：完整测试—创建权限及角色、分配权限到角色、创建普通管理员，授予角色，再回收角色与权限，确保后台角色权限逻辑覆盖完整。
+### Mini Program / WeChat Mini-App Tests
+13. **Mini Program Login (Success):** Valid WeChat code login succeeds.
+14. **Mini Program Login (Failure):** Invalid code is rejected.
+15. **Mini Program User Info Retrieval:** openid/unionid plus profile available post-login.
+16. **Mini Program Audio/Activity API Access:** 
+    - Authenticated user: can fetch audio list, record activities.
+    - Unauthenticated blocked.
 
-### App 用户信息 profile 字段测试（新增）
-18. **App用户 profile 字段写入与读取**：
-    - 新用户注册/登录时，支持写入头像、性别、生日、星座等 profile 字段，数据能正确落库。
-    - 登录用户访问“我的主页”时，能读取到这些字段且与写入一致。
+17. **User System Isolation:** Mini Program and App: No privilege cross-over.
+
+### RBAC, Permissions, Roles, Profile Fields
+18. **RBAC Permission/Role Assignment:** Permissions/roles/role grants & revocation tested for admin users.
+19. **App User Profile Write/Read:** Avatar, gender, birthday, zodiac, etc. stored at register/login, visible in "My Profile".
+20. **(Check for missing test here - if actual count > summary):** Confirm if "App Avatar Upload", "Profile Edit", "Backend Audio Upload", or "MiniProgram Bind Phone" is included in actuals but not listed. Update summary as needed.
 '''
+

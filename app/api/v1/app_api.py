@@ -136,6 +136,8 @@ def start_activity(
         activity_type=data.activity_type,
         start_time=datetime.now(timezone.utc),
         status=STATUS_IN_PROGRESS,
+        target_wake_time=data.target_wake_time,
+        content_id=data.content_id,
     )
     record = crud.create_activity_record(db, record)
     return UserActivityRecordOut.model_validate(record)

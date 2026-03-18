@@ -2,8 +2,16 @@ from app.crud.audio import (
     create_audio,
     delete_audio,
     get_audio,
+    get_audio_resource,
     list_audios,
     update_audio,
+)
+from app.crud.audio_asset import (
+    create_audio_asset,
+    delete_audio_asset,
+    get_audio_asset,
+    list_audio_assets,
+    update_audio_asset,
 )
 from app.crud.app_user import (
     create_app_user,
@@ -38,6 +46,20 @@ from app.crud.daily_quote import (
     update_daily_quote,
     delete_daily_quote,
 )
+from app.crud.content import (
+    create_content,
+    delete_content,
+    get_content,
+    list_content,
+    update_content,
+)
+from app.crud.content_series import (
+    create_content_series,
+    delete_content_series,
+    get_content_series,
+    list_content_series,
+    update_content_series,
+)
 from app.crud.user_activity_record import (
     create_activity_record,
     get_activity_record,
@@ -53,8 +75,14 @@ __all__ = [
     "create_audio",
     "delete_audio",
     "get_audio",
+    "get_audio_resource",
     "list_audios",
     "update_audio",
+    "create_audio_asset",
+    "delete_audio_asset",
+    "get_audio_asset",
+    "list_audio_assets",
+    "update_audio_asset",
     "create_app_user",
     "get_app_user",
     "get_app_user_by_mobile",
@@ -85,6 +113,16 @@ __all__ = [
     "list_daily_quotes",
     "update_daily_quote",
     "delete_daily_quote",
+    "create_content",
+    "delete_content",
+    "get_content",
+    "list_content",
+    "update_content",
+    "create_content_series",
+    "delete_content_series",
+    "get_content_series",
+    "list_content_series",
+    "update_content_series",
     "create_activity_record",
     "get_activity_record",
     "get_in_progress_activity",

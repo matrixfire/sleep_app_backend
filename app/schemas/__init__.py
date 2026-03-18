@@ -1,4 +1,10 @@
 from app.schemas.audio import AudioBase, AudioCreate, AudioListResponse, AudioOut, AudioUpdate
+from app.schemas.audio_asset import (
+    AudioAssetCreate,
+    AudioAssetListResponse,
+    AudioAssetOut,
+    AudioAssetUpdate,
+)
 from app.schemas.app_user import AppUserCreate, AppUserListResponse, AppUserOut, AppUserUpdate
 from app.schemas.auth import (
     AppLoginRequest,
@@ -9,6 +15,18 @@ from app.schemas.auth import (
     UserBase,
     UserWithPerms,
     WechatMiniLoginRequest,
+)
+from app.schemas.content import (
+    ContentCreate,
+    ContentListResponse,
+    ContentOut,
+    ContentUpdate,
+)
+from app.schemas.content_series import (
+    ContentSeriesCreate,
+    ContentSeriesListResponse,
+    ContentSeriesOut,
+    ContentSeriesUpdate,
 )
 from app.schemas.rbac_admin import (
     MessageOut,
@@ -47,6 +65,10 @@ __all__ = [
     "AudioListResponse",
     "AudioOut",
     "AudioUpdate",
+    "AudioAssetCreate",
+    "AudioAssetUpdate",
+    "AudioAssetOut",
+    "AudioAssetListResponse",
     "AppUserCreate",
     "AppUserListResponse",
     "AppUserOut",
@@ -83,5 +105,13 @@ __all__ = [
     "ActivityEndIn",
     "UserActivityRecordOut",
     "UserActivityListResponse",
+    "ContentCreate",
+    "ContentUpdate",
+    "ContentOut",
+    "ContentListResponse",
+    "ContentSeriesCreate",
+    "ContentSeriesUpdate",
+    "ContentSeriesOut",
+    "ContentSeriesListResponse",
 ]
 

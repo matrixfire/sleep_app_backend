@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict
 # status: 0 = in progress, 1 = completed, 2 = terminated early
 class ActivityStartIn(BaseModel):
     activity_type: str  # sleep, nap, focus, breathe
+    target_wake_time: datetime | None = None
+    content_id: int | None = None
 
 
 class ActivityEndIn(BaseModel):
@@ -24,6 +26,8 @@ class UserActivityRecordOut(BaseModel):
     end_time: datetime | None
     duration_min: int | None
     status: int
+    target_wake_time: datetime | None = None
+    content_id: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

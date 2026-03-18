@@ -118,7 +118,7 @@ class UserDataService:
         _ensure_permission(self.current_user, PERM_PLAYBACK_CREATE)
         if crud.get_app_user(self.db, user_id=user_id) is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="App user not found")
-        if crud.get_audio(self.db, audio_id=data.audio_id) is None:
+        if crud.get_audio_resource(self.db, audio_id=data.audio_id) is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Audio not found")
         obj = UserAudioPlayback(
             user_id=user_id,

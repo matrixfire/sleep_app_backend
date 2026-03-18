@@ -17,3 +17,6 @@ class UserActivityRecord(Base):
     end_time: Mapped[object | None] = mapped_column(DateTime, nullable=True)
     duration_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[int] = mapped_column(SmallInteger, nullable=False)  # 0, 1, 2
+    # Sleep-module fields
+    target_wake_time: Mapped[object | None] = mapped_column(DateTime, nullable=True)
+    content_id: Mapped[int | None] = mapped_column(ForeignKey("content.id"), nullable=True)
