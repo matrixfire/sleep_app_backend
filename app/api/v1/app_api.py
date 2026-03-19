@@ -54,7 +54,13 @@ def app_wechat_mini_login(
     data: WechatMiniLoginRequest,
     svc: AppAuthService = Depends(get_app_auth_service),
 ) -> Token:
-    """WeChat mini program login: exchange code for openid, then issue our JWT."""
+    """
+    WeChat mini program login: exchange code for openid, then issue our JWT.
+    LEARNING:
+    1, THIS response_model is like a promise that if success, I will definitely include in reponse a Token.
+    2, What it accepts is a "WechatMiniLoginRequest" type data, which is from the client, containing a code reprensting the user's wechat mini program login.
+    3, It does not do some work itself, like the App auth process, it dpens on the AuthService.
+    """
     return svc.login_wechat_mini(code=data.code)
 
 
