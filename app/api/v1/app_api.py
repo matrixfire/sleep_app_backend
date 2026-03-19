@@ -17,6 +17,8 @@ from app.models import UserActivityRecord
 from app.schemas import (
     ActivityEndIn,
     ActivityStartIn,
+    AppContentListResponse,
+    AppContentOut,
     AppLoginRequest,
     WechatMiniLoginRequest,
     AppUserOut,
@@ -104,8 +106,29 @@ def get_daily_quote(
     return DailyQuoteOut.model_validate(quote)
 
 
-# ---- Content (audios) ----
-@router.get("/audios", response_model=AudioListResponse)
+# ---- Content (content-first API) ----
+@router.get("/contents", response_model=AppContentListResponse)
+def list_app_contents(
+    page: int = 1,
+    size: int = 20,
+    type: str | None = None,
+    series_id: int | None = None,
+    scene_tags: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: AppUserOut = Depends(get_current_app_user),
+) -> AppContentListResponse:
+    """List content with optional type (SOUND|MEDITATION|SLEEP), series_id, and scene_tags filters."""
+    total, items = crud.list_contents_for_app(
+        db, page=page, size=size, type=type, series_id=series_id, scene_tags=scene_tags
+    )
+    return AppContentListResponse(
+        total=total,
+        items=[AppContentOut.model_validate(obj) for obj in items],
+    )
+
+
+# ---- Legacy: audios (deprecated; use GET /app/contents) ----
+@router.get("/audios", response_model=AudioListResponse, deprecated=True)
 def list_app_audios(
     page: int = 1,
     size: int = 20,
@@ -114,7 +137,7 @@ def list_app_audios(
     db: Session = Depends(get_db),
     current_user: AppUserOut = Depends(get_current_app_user),
 ) -> AudioListResponse:
-    """List audios with optional category and scene_tags filters."""
+    """[Deprecated] List audios (legacy shape). Prefer GET /app/contents for content-first API."""
     total, items = crud.list_audios(
         db, page=page, size=size, category=category, scene_tags=scene_tags
     )

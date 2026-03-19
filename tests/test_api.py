@@ -357,7 +357,30 @@ def test_app_update_profile(client: TestClient, app_token: str) -> None:
         assert body[key] == value
 
 
+def test_app_contents_with_token(client: TestClient, app_token: str) -> None:
+    """Primary content listing for app: GET /app/contents returns content-first shape."""
+    resp = client.get(
+        "/api/v1/app/contents",
+        headers={"Authorization": f"Bearer {app_token}"},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert "items" in body
+    assert "total" in body
+    items = body["items"]
+    if items:
+        first = items[0]
+        assert "id" in first
+        assert "type" in first
+        assert "title" in first
+        assert "audio_asset_id" in first
+        # App shape includes embedded audio_url/duration when joined
+        assert "audio_url" in first
+        assert "duration" in first
+
+
 def test_app_audios_with_token(client: TestClient, app_token: str) -> None:
+    """Legacy compat: GET /app/audios still works (deprecated)."""
     resp = client.get(
         "/api/v1/app/audios",
         headers={"Authorization": f"Bearer {app_token}"},
@@ -421,11 +444,11 @@ def test_app_activity_flow_start_end(client: TestClient, app_token: str) -> None
     """
     headers = {"Authorization": f"Bearer {app_token}"}
 
-    # Ensure we have at least one content item to select for sleep
-    audios_resp = client.get("/api/v1/app/audios", headers=headers)
-    assert audios_resp.status_code == 200, audios_resp.text
-    audios = audios_resp.json().get("items", [])
-    content_id = audios[0]["id"] if audios else None
+    # Ensure we have at least one content item to select for sleep (use content-first API)
+    contents_resp = client.get("/api/v1/app/contents", headers=headers)
+    assert contents_resp.status_code == 200, contents_resp.text
+    contents = contents_resp.json().get("items", [])
+    content_id = contents[0]["id"] if contents else None
 
     # Start
     start_resp = client.post(

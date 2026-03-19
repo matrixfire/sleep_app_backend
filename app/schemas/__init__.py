@@ -17,6 +17,8 @@ from app.schemas.auth import (
     WechatMiniLoginRequest,
 )
 from app.schemas.content import (
+    AppContentListResponse,
+    AppContentOut,
     ContentCreate,
     ContentListResponse,
     ContentOut,
@@ -105,6 +107,8 @@ __all__ = [
     "ActivityEndIn",
     "UserActivityRecordOut",
     "UserActivityListResponse",
+    "AppContentListResponse",
+    "AppContentOut",
     "ContentCreate",
     "ContentUpdate",
     "ContentOut",

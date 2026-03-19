@@ -51,6 +51,7 @@ from app.crud.content import (
     delete_content,
     get_content,
     list_content,
+    list_contents_for_app,
     update_content,
 )
 from app.crud.content_series import (
@@ -117,6 +118,7 @@ __all__ = [
     "delete_content",
     "get_content",
     "list_content",
+    "list_contents_for_app",
     "update_content",
     "create_content_series",
     "delete_content_series",
