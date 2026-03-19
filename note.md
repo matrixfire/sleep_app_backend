@@ -396,3 +396,73 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 To stop the server when you are done, you just press **Ctrl + C** in your terminal.
 
 Would you like me to show you how to check if MySQL is installed and running on your machine so you don't run into errors on step 5?
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Where we are in the project (backend capability)
+
+Your backend is no longer “just phone login + basic audio”. Based on the code we added, the project is now at an **MVP-with-structure** stage for a Tide-like sleep app:
+
+### App-side (end-user) APIs
+- ✅ App auth:
+  - Existing phone login still works
+  - ✅ WeChat mini-program login added: `POST /api/v1/app/auth/wechat-mini-login` (code → openid → upsert user → JWT)
+- ✅ User profile:
+  - `GET /app/auth/me`
+  - `PATCH /app/auth/me` updates `nickname/avatar_url/gender/birthday/constellation`
+- ✅ Content browsing:
+  - `GET /app/audios` still returns the **legacy `AudioOut` shape** for frontend compatibility, but data is now sourced from the new `content + audio_asset` storage
+- ✅ Sleep session core:
+  - `POST /app/activities/start` now supports and persists:
+    - `target_wake_time`
+    - `content_id`
+  - `POST /app/activities/end` and `GET /app/activities/history` return those fields
+
+### Admin-side (backend management)
+- ✅ Admin RBAC and RBAC grant/revoke already existed and is covered by tests.
+- ✅ Admin can now manage the **new content model**:
+  - `/admin/contents`
+  - `/admin/content-series`
+- ✅ Admin user management can query app-user related data (list/get/activities), so backend staff can inspect mini-program users the same way as phone users.
+
+### Tests
+- We previously reached a clean test run (all tests passed) once:
+  - DB was reachable, and
+  - `.pyc/__pycache__` issues were not breaking imports/merges.
+
+## What improvements are still worth doing next
+Given the meeting requirements you pasted, here are the most valuable next steps to reach the “full spec”:
+
+1. **Meditation “progress / sessions” (the next missing layer)**
+   - You introduced `user_content_session`, but the app endpoints to create/update it (and frontend-facing progress reporting) are not fully wired yet.
+   - This is essential for the “冥想进度追踪” part of the spec.
+
+2. **Series/course episode semantics in APIs**
+   - Right now content is stored with `series_id` and JSON metadata, but the app still mainly uses `GET /app/audios`.
+   - If frontend needs “7 days / multiple episodes” flows, you’ll want dedicated endpoints like:
+     - `GET /app/series`
+     - `GET /app/series/{id}/contents`
+   - And tests for those.
+
+3. **Safer permission model boundaries (frontend-ready)**
+   - Coarse permissions exist; for production you may need more object-level ownership checks (even if RBAC action-level passes).
+   - If admin can manage app users and content, frontend will also expect stable authorization behavior.
+
+4. **WeChat production readiness**
+   - Ensure `WECHAT_MINI_APPID/WECHAT_MINI_SECRET` are configured (currently tests mock the exchange, but real login needs real credentials + correct error handling).
+
+## Current risk: your git state is unstable
+Separately from functionality: right now your git/rebase is **blocked by `.pyc` / `__pycache__` artifacts** that should never be committed. That’s not a product feature problem, but it can stop you from pushing/merging work cleanly.
+
+## One question so I can guide you correctly
+Do you want to prioritize **stabilizing git first** (finish/abort the rebase and prevent `.pyc` from reappearing), or jump back to **implementing the remaining meditation/session progress endpoints** that match the meeting spec?
