@@ -2,3 +2,31 @@
 2，数据库以前建模的主体是audio（音频）， 现在建模了一个新的实体，叫content(内容),它会链接到原来的音频；
 3，由于上周我设定的前端数据schema,是返回的音频数据的结构，目前发现这个存在问题，我更改了content的schema
 
+
+
+
+
+
+以下暂未完成：
+'''
+Summary of what was implemented:
+
+### 1. **App content schemas** (`app/schemas/content.py`)
+- **`AppContentOut`** – Content-first item with `id`, `type`, `title`, `series_id`, `audio_asset_id`, `meta`, plus optional **`audio_url`** and **`duration`** from the joined asset.
+- **`AppContentListResponse`** – `{ total, items: list[AppContentOut] }`.
+
+### 2. **CRUD** (`app/crud/content.py`)
+- **`list_contents_for_app(db, page, size, type=..., series_id=..., scene_tags=...)`** – Joins `Content` and `AudioAsset`, applies filters, returns dicts suitable for `AppContentOut` (including `audio_url` and `duration`). Exported from `app.crud`.
+
+### 3. **App API** (`app/api/v1/app_api.py`)
+- **`GET /app/contents`** – New primary endpoint; `response_model=AppContentListResponse`; query params: `page`, `size`, `type`, `series_id`, `scene_tags`.
+- **`GET /app/audios`** – Kept as compatibility alias; marked **`deprecated=True`** and docstring updated to recommend `/app/contents`.
+
+### 4. **Tests** (`tests/test_api.py`)
+- **`test_app_contents_with_token`** – Asserts `GET /app/contents` returns 200 and content-shaped items with `id`, `type`, `title`, `audio_asset_id`, `audio_url`, `duration`.
+- **`test_app_audios_with_token`** – Kept as legacy compat test.
+- **`test_app_activity_flow_start_end`** – Now uses **`GET /app/contents`** to obtain `content_id` for the activity flow.
+
+All **21** tests pass. Frontend can use **`GET /api/v1/app/contents`** as the main content API; **`/app/audios`** remains available but deprecated and can be removed after a transition period.'''
+
+
