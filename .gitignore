@@ -1,0 +1,29 @@
+# Python / virtualenv
+.venv/
+venv/
+
+# Bytecode / caches
+__pycache__/
+*.py[cod]
+*.pyd
+
+# Pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment / secrets
+.env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Build
+build/
+dist/
+*.egg-info/
