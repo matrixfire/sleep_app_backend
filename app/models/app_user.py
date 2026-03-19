@@ -28,4 +28,5 @@ class AppUser(Base):
     gender: Mapped[str | None] = mapped_column(String(10), nullable=True)  # e.g. "male", "female", "other"
     birthday: Mapped[date | None] = mapped_column(Date, nullable=True)
     constellation: Mapped[str | None] = mapped_column(String(20), nullable=True)
-
+    # For mobile app login; WeChat mini-program users may leave this null
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
