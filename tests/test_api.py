@@ -15,11 +15,9 @@ def client() -> Generator[TestClient, None, None]:
     Shared FastAPI test client.
 
     NOTE:
-    - These tests assume a real database is configured in .env
-      and that you've already run:
-        - `python -m app.scripts.init_db`
-        - `alembic upgrade head`
-    - The default admin user `admin/admin123` must exist.
+    - These tests assume a real database is configured in .env.
+    - Schema: `tests/conftest.py` runs `alembic upgrade head` once per session.
+    - Data: run `python -m app.scripts.init_db` so admin `admin/admin123` exists.
     """
     with TestClient(app) as c:
         yield c
