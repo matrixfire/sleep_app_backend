@@ -1,0 +1,315 @@
+import json
+import uuid
+from datetime import datetime, timedelta
+
+from fastapi import Request
+from redis.asyncio.client import Redis
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.v1.module_system.auth.schema import (
+    AuthSchema,
+    JWTOutSchema,
+    JWTPayloadSchema,
+    LogoutPayloadSchema,
+    RefreshTokenPayloadSchema,
+)
+from app.api.v1.module_terminal.crud import TerminalUserAdminCRUD, TerminalUserCRUD
+from app.api.v1.module_terminal.model import TerminalUserModel
+from app.api.v1.module_terminal.schema import (
+    TerminalAuthSchema,
+    TerminalProfileOutSchema,
+    TerminalProfileUpdateSchema,
+    TerminalUserAdminOutSchema,
+    TerminalUserAdminUpdateSchema,
+    TerminalUserCreateSchema,
+    TerminalUserQueryParam,
+)
+from app.core.base_schema import BatchSetAvailable
+from app.api.v1.module_terminal.wechat_client import exchange_code_for_openid
+from app.common.enums import RedisInitKeyConfig
+from app.config.setting import settings
+from app.core.exceptions import CustomException
+from app.core.logger import log
+from app.core.redis_crud import RedisCURD
+from app.core.security import create_access_token, decode_access_token
+
+
+USER_TYPE_TERMINAL = "terminal"
+
+
+def _terminal_session_sub(session_id: str, terminal_user_id: int) -> str:
+    return json.dumps(
+        {
+            "user_type": USER_TYPE_TERMINAL,
+            "session_id": session_id,
+            "terminal_user_id": terminal_user_id,
+        },
+        ensure_ascii=False,
+    )
+
+
+class TerminalLoginService:
+    """终端用户：微信登录、token、登出"""
+
+    @classmethod
+    async def wechat_login_service(
+        cls,
+        *,
+        request: Request,
+        db: AsyncSession,
+        redis: Redis,
+        js_code: str,
+    ) -> JWTOutSchema:
+        openid, _sk, unionid = await exchange_code_for_openid(js_code)
+
+        auth = TerminalAuthSchema(db=db, user=None, check_data_scope=False)
+        user = await TerminalUserCRUD(auth).get(openid=openid)
+        if not user:
+            user = await TerminalUserCRUD(auth).create(
+                data=TerminalUserCreateSchema(openid=openid, unionid=unionid)
+            )
+        else:
+            if unionid and user.unionid != unionid:
+                user = await TerminalUserCRUD(auth).update(id=user.id, data={"unionid": unionid})
+
+        if user.status == "1":
+            raise CustomException(msg="账号已被停用")
+
+        session_id = str(uuid.uuid4())
+        request.scope["terminal_session_id"] = session_id
+
+        await cls._touch_last_login(db, user.id)
+
+        access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+        now = datetime.now()
+
+        sub = _terminal_session_sub(session_id, user.id)
+        access_token = create_access_token(
+            payload=JWTPayloadSchema(sub=sub, is_refresh=False, exp=now + access_expires)
+        )
+        refresh_token = create_access_token(
+            payload=JWTPayloadSchema(sub=sub, is_refresh=True, exp=now + refresh_expires)
+        )
+
+        await RedisCURD(redis).set(
+            key=f"{RedisInitKeyConfig.TERMINAL_ACCESS_TOKEN.key}:{session_id}",
+            value=access_token,
+            expire=int(access_expires.total_seconds()),
+        )
+        await RedisCURD(redis).set(
+            key=f"{RedisInitKeyConfig.TERMINAL_REFRESH_TOKEN.key}:{session_id}",
+            value=refresh_token,
+            expire=int(refresh_expires.total_seconds()),
+        )
+
+        log.info("终端用户登录成功 terminal_user_id=%s openid=%s", user.id, openid)
+
+        return JWTOutSchema(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            token_type=settings.TOKEN_TYPE,
+            expires_in=int(access_expires.total_seconds()),
+        )
+
+    @classmethod
+    async def _touch_last_login(cls, db: AsyncSession, user_id: int) -> None:
+        auth = TerminalAuthSchema(db=db, user=None, check_data_scope=False)
+        await TerminalUserCRUD(auth).update(
+            id=user_id, data={"last_login": datetime.now()}
+        )
+
+    @classmethod
+    async def refresh_token_service(
+        cls,
+        *,
+        db: AsyncSession,
+        redis: Redis,
+        refresh: RefreshTokenPayloadSchema,
+    ) -> JWTOutSchema:
+        payload = decode_access_token(token=refresh.refresh_token)
+        if not payload.is_refresh:
+            raise CustomException(msg="非法凭证，请传入刷新令牌")
+
+        session_info = json.loads(payload.sub)
+        if session_info.get("user_type") != USER_TYPE_TERMINAL:
+            raise CustomException(msg="请使用终端用户刷新令牌")
+
+        session_id = session_info.get("session_id")
+        terminal_user_id = session_info.get("terminal_user_id")
+        if not session_id or not terminal_user_id:
+            raise CustomException(msg="非法凭证,无法获取会话编号或用户ID")
+
+        auth = TerminalAuthSchema(db=db, user=None, check_data_scope=False)
+        user = await TerminalUserCRUD(auth).get(id=terminal_user_id)
+        if not user:
+            raise CustomException(msg="刷新失败，用户不存在")
+        if user.status == "1":
+            raise CustomException(msg="账号已被停用")
+
+        access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+        now = datetime.now()
+        sub = _terminal_session_sub(session_id, user.id)
+
+        access_token = create_access_token(
+            payload=JWTPayloadSchema(sub=sub, is_refresh=False, exp=now + access_expires)
+        )
+        refresh_new = create_access_token(
+            payload=JWTPayloadSchema(sub=sub, is_refresh=True, exp=now + refresh_expires)
+        )
+
+        await RedisCURD(redis).set(
+            key=f"{RedisInitKeyConfig.TERMINAL_ACCESS_TOKEN.key}:{session_id}",
+            value=access_token,
+            expire=int(access_expires.total_seconds()),
+        )
+        await RedisCURD(redis).set(
+            key=f"{RedisInitKeyConfig.TERMINAL_REFRESH_TOKEN.key}:{session_id}",
+            value=refresh_new,
+            expire=int(refresh_expires.total_seconds()),
+        )
+
+        return JWTOutSchema(
+            access_token=access_token,
+            refresh_token=refresh_new,
+            token_type=settings.TOKEN_TYPE,
+            expires_in=int(access_expires.total_seconds()),
+        )
+
+    @classmethod
+    async def logout_service(cls, *, redis: Redis, token: LogoutPayloadSchema) -> bool:
+        payload = decode_access_token(token=token.token)
+        session_info = json.loads(payload.sub)
+        if session_info.get("user_type") != USER_TYPE_TERMINAL:
+            raise CustomException(msg="请使用终端用户令牌退出")
+
+        session_id = session_info.get("session_id")
+        if not session_id:
+            raise CustomException(msg="非法凭证,无法获取会话编号")
+
+        await RedisCURD(redis).delete(
+            f"{RedisInitKeyConfig.TERMINAL_ACCESS_TOKEN.key}:{session_id}",
+            f"{RedisInitKeyConfig.TERMINAL_REFRESH_TOKEN.key}:{session_id}",
+        )
+        log.info("终端用户退出 session_id=%s", session_id)
+        return True
+
+
+class TerminalUserManageService:
+    """运营端：终端用户列表（需 module_terminal:user:query）"""
+
+    @classmethod
+    async def get_terminal_user_list_service(
+        cls,
+        *,
+        auth: AuthSchema,
+        search: TerminalUserQueryParam | None = None,
+        order_by: list[dict[str, str]] | None = None,
+    ) -> list[dict]:
+        search_dict = dict(search.__dict__) if search else {}
+        rows = await TerminalUserAdminCRUD(auth).get_list_crud(
+            search=search_dict or None,
+            order_by=order_by,
+        )
+        return [
+            TerminalUserAdminOutSchema.model_validate(obj).model_dump(mode="json")
+            for obj in rows
+        ]
+
+    @classmethod
+    async def get_terminal_user_detail_service(cls, *, auth: AuthSchema, id: int) -> dict:
+        user = await TerminalUserAdminCRUD(auth).get_by_id_crud(id=id)
+        if not user:
+            raise CustomException(msg="终端用户不存在")
+        return TerminalUserAdminOutSchema.model_validate(user).model_dump(mode="json")
+
+    @classmethod
+    async def update_terminal_user_service(
+        cls,
+        *,
+        auth: AuthSchema,
+        id: int,
+        data: TerminalUserAdminUpdateSchema,
+    ) -> dict:
+        user = await TerminalUserAdminCRUD(auth).get_by_id_crud(id=id)
+        if not user:
+            raise CustomException(msg="终端用户不存在")
+        if data.unionid is not None and data.unionid != user.unionid:
+            dup = await TerminalUserAdminCRUD(auth).get_list_crud(
+                search={"unionid": ("eq", data.unionid)},
+                order_by=[{"id": "asc"}],
+            )
+            if any(row.id != id for row in dup):
+                raise CustomException(msg="该 unionid 已被其他终端用户占用")
+        updated = await TerminalUserAdminCRUD(auth).update(id=id, data=data)
+        return TerminalUserAdminOutSchema.model_validate(updated).model_dump(mode="json")
+
+    @classmethod
+    async def delete_terminal_user_service(cls, *, auth: AuthSchema, ids: list[int]) -> None:
+        if len(ids) < 1:
+            raise CustomException(msg="删除对象不能为空")
+        crud = TerminalUserAdminCRUD(auth)
+        for uid in ids:
+            u = await crud.get_by_id_crud(id=uid)
+            if not u:
+                raise CustomException(msg="终端用户不存在")
+            if u.status == "0":
+                raise CustomException(msg="终端用户已启用，请先停用再删除")
+        await crud.delete(ids=ids)
+
+    @classmethod
+    async def set_terminal_user_available_service(
+        cls, *, auth: AuthSchema, data: BatchSetAvailable
+    ) -> None:
+        if data.status not in ("0", "1"):
+            raise CustomException(msg="状态取值无效，应为 0（启用）或 1（停用）")
+        if not data.ids:
+            raise CustomException(msg="ID 列表不能为空")
+        crud = TerminalUserAdminCRUD(auth)
+        for uid in data.ids:
+            u = await crud.get_by_id_crud(id=uid)
+            if not u:
+                raise CustomException(msg=f"终端用户 ID {uid} 不存在")
+        await crud.set_available_crud(ids=data.ids, status=data.status)
+
+
+class TerminalUserProfileService:
+    """终端用户资料（仅本人）"""
+
+    @classmethod
+    async def get_profile_service(cls, *, auth: TerminalAuthSchema) -> dict:
+        if not auth.user:
+            raise CustomException(msg="用户未登录", code=10401, status_code=401)
+        # mode="json"：把 date/datetime 转成字符串，避免 SuccessResponse → json.dumps 报错
+        return TerminalProfileOutSchema.model_validate(auth.user).model_dump(mode="json")
+
+    @classmethod
+    async def update_profile_service(
+        cls,
+        *,
+        auth: TerminalAuthSchema,
+        data: TerminalProfileUpdateSchema,
+    ) -> dict:
+        if not auth.user:
+            raise CustomException(msg="用户未登录", code=10401, status_code=401)
+        user = await TerminalUserCRUD(auth).update(id=auth.user.id, data=data)
+        return TerminalProfileOutSchema.model_validate(user).model_dump(mode="json")
+
+
+class TerminalPhoneBindPlaceholder:
+    """
+    预留：微信小程序手机号绑定（getPhoneNumber）。
+
+    后续实现步骤概要：
+    1. 小程序 button open-type=getPhoneNumber 拿到 code；
+    2. 后端调用微信 phonenumber.getPhoneNumber；
+    3. 校验当前终端登录态后写入 TerminalUserModel.phone。
+    """
+
+    @classmethod
+    async def bind_phone_not_implemented(cls, **_kwargs: object) -> None:
+        raise CustomException(
+            msg="手机号绑定功能尚未开放，敬请期待",
+            data={"doc": "TerminalPhoneBindPlaceholder.bind_phone_not_implemented"},
+        )
