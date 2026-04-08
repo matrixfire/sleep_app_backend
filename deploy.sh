@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # 设置全局变量
-PROJECT_NAME="FastapiAdmin"
+PROJECT_NAME="ym_backend"
 WORK_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # 检测脚本执行位置
@@ -14,7 +14,7 @@ else
     PROJECT_PATH="${WORK_DIR}/${PROJECT_NAME}"
 fi
 
-GIT_REPO="https://gitee.com/fastapiadmin/${PROJECT_NAME}.git"
+GIT_REPO="backend@43.139.227.122:/usr/maiFar/ym_backend.git"
 
 # 是否有更新前端
 UPDATE_FRONTEND=false
@@ -30,7 +30,7 @@ LOG_LEVEL=${LOG_LEVEL:-INFO}
 log() {
     local message="$1"
     local level=${2:-INFO}
-    
+
     # 根据日志级别决定是否输出
     case $LOG_LEVEL in
         DEBUG) ;;
@@ -38,7 +38,7 @@ log() {
         WARN) [[ $level == "DEBUG" || $level == "INFO" ]] && return ;;
         ERROR) [[ $level != "ERROR" ]] && return ;;
     esac
-    
+
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] [$level] $message"
 }
 
@@ -55,8 +55,8 @@ check_permissions() {
 
     log "==========🔍 检查系统依赖...==========" "INFO"
     local missing_deps=()
-    
-    for cmd in git docker node npm pnpm; do
+
+    for cmd in git docker ; do
         if ! command -v $cmd &> /dev/null; then
             missing_deps+=($cmd)
             log "❌ $cmd 未安装" "ERROR"
@@ -64,12 +64,12 @@ check_permissions() {
             log "🎉 $cmd 已安装 - $($cmd --version 2>/dev/null || $cmd -v)" "INFO"
         fi
     done
-    
+
     if [ ${#missing_deps[@]} -ne 0 ]; then
         log "❌ 缺少依赖: ${missing_deps[*]}" "ERROR"
         exit 1
     fi
-    
+
     log "✅ 所有依赖检查通过" "INFO"
 }
 
@@ -79,11 +79,11 @@ stop_project() {
     log "📂 当前工作目录: $(pwd)" "INFO"
     log "🎯 项目完整路径: ${PROJECT_PATH}" "INFO"
     log "🗂️  工作目录: ${WORK_DIR}" "INFO"
-    
+
     if [ -d "${PROJECT_PATH}" ]; then
         log "📂 进入项目目录: ${PROJECT_PATH}" "INFO"
         cd "${PROJECT_PATH}" || { log "❌ 无法进入项目目录：${PROJECT_PATH}" "ERROR"; exit 1; }
-        
+
         if [ -f "docker-compose.yaml" ] || [ -f "docker-compose.yml" ]; then
             docker compose down || { log "❌ 停止容器失败" "ERROR"; exit 1; }
             log "✅ 项目容器已停止并删除" "INFO"
@@ -110,12 +110,12 @@ update_code() {
     log "==========🔍 更新最新代码...==========" "INFO"
     log "📂 当前工作目录: $(pwd)" "INFO"
     log "🎯 项目路径: ${PROJECT_PATH}" "INFO"
-    
+
     # 确保我们在正确的目录
     if [ "$(pwd)" != "${PROJECT_PATH}" ]; then
         cd "${PROJECT_PATH}" || { log "❌ 无法进入项目目录：${PROJECT_PATH}" "ERROR"; exit 1; }
     fi
-    
+
     # 检查是否是新克隆的项目
     if [ ! -d ".git" ]; then
         log "📥 初始化Git仓库..." "INFO"
@@ -129,7 +129,7 @@ update_code() {
         git pull --force || { log "❌ 拉取更新失败" "ERROR"; exit 1; }
         git log -1 --oneline || { log "❌ 获取提交信息失败" "ERROR"; exit 1; }
     fi
-    
+
     # 检查目录存在性并设置更新标志
     if [ -d "frontend" ]; then
         UPDATE_FRONTEND=true
@@ -143,46 +143,47 @@ update_code() {
         UPDATE_FASTDOCS=true
         log "📦 检测到官网工程" "INFO"
     fi
-    
+
     log "✅ 代码更新成功" "INFO"
 }
 
-# 打包前端
-build_frontend() {
-    log "==========🚀 打包前端...==========" "INFO"
-    
-    # 构建前端
-    if [ -d "frontend" ] && [ "$UPDATE_FRONTEND" = true ]; then
-        cd frontend || { log "❌ 无法进入前端目录" "ERROR"; exit 1; }
-        log "📦 安装前端依赖..." "INFO"
-        pnpm install || { log "❌ 前端依赖安装失败" "ERROR"; exit 1; }
-        log "🔨 打包前端工程..." "INFO"
-        pnpm run build || { log "❌ 前端工程打包失败" "ERROR"; exit 1; }
-        log "✅ 前端工程打包成功" "INFO"
-        cd .. || { log "❌ 无法返回项目根目录" "ERROR"; exit 1; }
+
+# 执行数据库迁移
+run_db_migration() {
+    log "==========🗄️ 执行数据库迁移...==========" "INFO"
+
+    # 等待后端容器完全启动
+    sleep 10
+
+    # 检查后端容器是否就绪
+    local max_retry=30
+    local retry=0
+    while [ $retry -lt $max_retry ]; do
+        if docker exec backend python -c "import sys; sys.exit(0)" 2>/dev/null; then
+            log "✅ 后端容器就绪" "INFO"
+            break
+        fi
+        retry=$((retry + 1))
+        sleep 2
+    done
+
+    if [ $retry -eq $max_retry ]; then
+        log "❌ 后端容器未就绪，跳过数据库迁移" "ERROR"
+        return 1
     fi
 
-    # 构建小程序
-    if [ -d "fastapp" ] && [ "$UPDATE_FASTAPP" = true ]; then
-        cd fastapp || { log "❌ 无法进入小程序目录" "ERROR"; exit 1; }
-        log "📦 安装小程序依赖..." "INFO"
-        pnpm install || { log "❌ 小程序依赖安装失败" "ERROR"; exit 1; }
-        log "🔨 打包小程序工程..." "INFO"
-        pnpm run build:h5 || { log "❌ 小程序工程打包失败" "ERROR"; exit 1; }
-        log "✅ 小程序工程打包成功" "INFO"
-        cd .. || { log "❌ 无法返回项目根目录" "ERROR"; exit 1; }
+    # 执行 Alembic upgrade 命令
+    docker exec backend python main.py upgrade --env=dev
+    local migration_result=$?
+
+    if [ $migration_result -eq 0 ]; then
+        log "✅ 数据库迁移完成" "INFO"
+    else
+        log "⚠️ 数据库迁移失败或无需迁移" "WARN"
+        # 不退出，可能是首次部署或无需迁移
     fi
 
-    # 构建项目文档
-    if [ -d "fastdocs" ] && [ "$UPDATE_FASTDOCS" = true ]; then
-        cd fastdocs || { log "❌ 无法进入项目文档目录" "ERROR"; exit 1; }
-        log "📦 安装项目文档依赖..." "INFO"
-        pnpm install || { log "❌ 项目文档依赖安装失败" "ERROR"; exit 1; }
-        log "🔨 打包项目文档..." "INFO"
-        pnpm run docs:build || { log "❌ 项目文档打包生成失败" "ERROR"; exit 1; }
-        log "✅ 项目文档打包成功" "INFO"
-        cd .. || { log "❌ 无法返回项目根目录" "ERROR"; exit 1; }
-    fi
+    return 0
 }
 
 # 构建镜像&启动容器
@@ -194,6 +195,9 @@ start_containers() {
     docker compose up -d --force-recreate || { log "❌ 容器启动失败" "ERROR"; exit 1; }
     sleep 5
     log "✅ 容器启动成功" "INFO"
+
+    # 执行数据库迁移
+    run_db_migration || true
 
     log "==========🗑️ 清理72小时前的旧镜像...==========" "INFO"
     # 只清理与项目相关的镜像
@@ -213,31 +217,16 @@ start_containers() {
 show_containers_logs() {
     log "==========📋 查看所有容器日志... ==========" "INFO"
     cd "${PROJECT_PATH}" || { log "❌ 无法进入项目目录：${PROJECT_PATH}" "ERROR"; exit 1; }
-    
+
     # 显示容器状态
     log "📊 当前容器状态：" "INFO"
     docker compose ps --format "table {{.Service}}\t{{.Name}}\t{{.Status}}\t{{.Ports}}"
-    
+
     log "📋 后端服务日志：" "INFO"
     echo "----------------------------------------"
     docker compose logs backend
     echo "----------------------------------------"
-    
-    log "📋 Nginx服务日志：" "INFO"
-    echo "----------------------------------------"
-    docker compose logs nginx
-    echo "----------------------------------------"
-    
-    log "📋 MySQL服务日志：" "INFO"
-    echo "----------------------------------------"
-    docker compose logs mysql
-    echo "----------------------------------------"
-    
-    log "📋 Redis服务日志：" "INFO"
-    echo "----------------------------------------"
-    docker compose logs redis
-    echo "----------------------------------------"
-    
+
     log "💡 实时日志查看命令：" "INFO"
     log "  - 查看所有服务实时日志：docker compose logs -f" "INFO"
     log "  - 查看单个服务实时日志：docker compose logs -f [服务名]" "INFO"
@@ -260,14 +249,14 @@ main() {
     log "==========🚀 开始部署流程==========" "INFO"
     log "📂 脚本所在目录: ${WORK_DIR}" "INFO"
     log "🎯 项目完整路径: ${PROJECT_PATH}" "INFO"
-    
+
     check_permissions
     stop_project
     update_code
     # build_frontend
     start_containers
     show_containers_logs
-    
+
     log "🎉 部署完成！以下是访问信息：
     📌 官网: https://service.fastapiadmin.com
     📌 前端: https://service.fastapiadmin.com/web
@@ -343,8 +332,8 @@ while [[ $# -gt 0 ]]; do
             echo "  1. 检查权限"
             echo "  2. 停止现有容器"
             echo "  3. 更新代码"
-            echo "  4. 构建前端"
-            echo "  5. 启动容器"
+            echo "  4. 启动容器"
+            echo "  5. 执行数据库迁移"
             echo "  6. 显示日志"
             echo ""
             echo "日志查看命令："

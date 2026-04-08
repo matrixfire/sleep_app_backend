@@ -2,7 +2,7 @@
 FROM python:3.10
 
 # 使用 LABEL 替代 MAINTAINER
-LABEL maintainer="948080782@qq.com"
+LABEL maintainer="xxxx.com"
 
 # 设置时区
 ENV TZ Asia/Shanghai
@@ -17,7 +17,7 @@ COPY ./backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 # 运行应用
-CMD ["python", "main.py", "run", "--env=prod"]
+CMD ["python", "main.py", "run", "--env=dev"]
 
 # 暴露端口
-EXPOSE 8001
+EXPOSE 8041
