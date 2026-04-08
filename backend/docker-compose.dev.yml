@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: fastapi-mysql-dev
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root          # root 用户密码
+      MYSQL_DATABASE: fastapiadmin       # 自动创建的数据库名
+    ports:
+      - "3306:3306"                      # 映射到你 Win11 本机的 3306 端口
+    volumes:
+      - mysql_data:/var/lib/mysql        # 数据持久化，防止重启后数据丢失
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci # 设置默认字符集，防止中文乱码
+
+  redis:
+    image: redis:7.0
+    container_name: fastapi-redis-dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"                      # 映射到你 Win11 本机的 6379 端口
+    volumes:
+      - redis_data:/data                 # Redis 数据持久化
+    command: redis-server --appendonly yes # 开启 AOF 持久化
+
+volumes:
+  mysql_data:
+  redis_data:
