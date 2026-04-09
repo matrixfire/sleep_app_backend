@@ -532,7 +532,7 @@ start_containers() {
     log "✅ 容器启动成功" "INFO"
 
     # 执行数据库迁移
-#    run_db_migration || true
+    run_db_migration || true
 
     log "==========🗑️ 清理72小时前的旧镜像...==========" "INFO"
     # 只清理与项目相关的镜像
@@ -589,7 +589,7 @@ main() {
     stop_project
     update_code
     check_directories_and_files || { log "❌ 目录检查失败，终止部署" "ERROR"; exit 1; }
-#    check_alembic || { log "❌ Alembic 检查失败，终止部署" "ERROR"; exit 1; }
+    check_alembic || { log "❌ Alembic 检查失败，终止部署" "ERROR"; exit 1; }
     start_containers
     show_containers_logs
 
