@@ -7,8 +7,8 @@ WORK_DIR="$(cd "$(dirname "$0")" && pwd)"
 # ========== 环境配置统一入口 ==========
 # 通过环境变量控制部署环境，可选值：dev, prod
 # 使用方法：env=prod ./deploy.sh start
-# 未设置时默认为 prod（生产环境）
-env=${env:-prod}
+# 未设置时默认为 dev（开发环境）
+env=${env:-dev}
 
 # 环境配置文件名映射
 if [ "$env" = "dev" ]; then
