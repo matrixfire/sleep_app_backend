@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua
 
 # 运行应用（通过环境变量控制，默认 prod）
 # docker-compose 的 environment 会在运行时覆盖此 env
-ENV env=prod
+ENV env=dev
 # 使用 shell 包裹，确保 $env 在容器启动时展开（而非构建时）
 CMD ["/bin/sh", "-c", "python main.py run --env $env"]
 
