@@ -235,7 +235,26 @@ check_directories_and_files() {
         fi
     fi
 
-    # ========== 3. SSL 证书文件 ==========
+    # ========== 4. 回退脚本相关目录 ==========
+    log "📂 检查回退脚本相关目录..." "INFO"
+
+    # 数据库备份目录
+    if [ ! -d "/opt/ym_backend_data/mysql_rollback_backup" ]; then
+        missing_dirs+=("/opt/ym_backend_data/mysql_rollback_backup (数据库备份目录)")
+        log "  ⚠️  数据库备份目录不存在：/opt/ym_backend_data/mysql_rollback_backup" "WARN"
+    else
+        log "  ✅  数据库备份目录存在" "INFO"
+    fi
+
+    # 部署记录文件目录
+    if [ ! -d "/opt/ym_backend_data/deploy_backup" ]; then
+        missing_dirs+=("/opt/ym_backend_data/deploy_backup (部署记录目录)")
+        log "  ⚠️  部署记录目录不存在：/opt/ym_backend_data/deploy_backup" "WARN"
+    else
+        log "  ✅  部署记录目录存在" "INFO"
+    fi
+
+    # ========== 5. SSL 证书文件 ==========
     log "🔒 检查 SSL 证书文件..." "INFO"
 
     SSL_CERT_DIR="/etc/letsencrypt/live/it.maifar.com"
@@ -367,6 +386,8 @@ check_directories_and_files() {
         log "sudo mkdir -p /opt/ym_backend_data/redis_data" "INFO"
         log "sudo mkdir -p /opt/ym_backend_data/nginx/logs" "INFO"
         log "sudo mkdir -p /opt/ym_backend_data/backend/logs" "INFO"
+        log "sudo mkdir -p /opt/ym_backend_data/mysql_rollback_backup" "INFO"
+        log "sudo mkdir -p /opt/ym_backend_data/deploy_backup" "INFO"
         log "sudo mkdir -p /var/www/html" "INFO"
         log "sudo mkdir -p /var/www/html/frontend/dist" "INFO"
         log "sudo mkdir -p /var/www/html/backend/static/upload" "INFO"
@@ -501,6 +522,63 @@ check_alembic() {
     local current_head=$(echo "$heads_output" | awk '{print $1}')
     log "✅ 迁移链检查通过 (当前头：${current_head})" "INFO"
     return 0
+}
+
+# 备份数据库并记录部署历史
+backup_database() {
+    log "==========💾 备份数据库...==========" "INFO"
+
+    # 创建备份目录
+    local backup_dir="/opt/ym_backend_data/mysql_rollback_backup"
+    sudo mkdir -p "$backup_dir" 2>/dev/null
+
+    # 创建记录文件目录
+    local record_dir="/opt/ym_backend_data/deploy_backup"
+    sudo mkdir -p "$record_dir" 2>/dev/null
+
+    # 生成备份文件名（带时间戳）
+    local timestamp=$(date +"%Y%m%d_%H%M%S")
+    local backup_file="${backup_dir}/db_backup_${timestamp}.sql"
+
+    # 检查 MySQL 容器是否运行
+    if ! docker ps | grep -q "mysql"; then
+        log "❌ MySQL 容器未启动，无法备份数据库，终止部署" "ERROR"
+        log "请先启动 MySQL 容器：docker compose up -d mysql" "ERROR"
+        return 1
+    fi
+
+    # 等待 MySQL 就绪
+    log "⏳ 等待 MySQL 服务就绪..." "INFO"
+    sleep 3
+
+    # 执行备份
+    log "📦 备份数据库到：${backup_file}" "INFO"
+    docker exec mysql mysqldump -u root -pSc123456 \
+        --single-transaction \
+        --databases fastapiadmin > "$backup_file"
+
+    if [ $? -eq 0 ] && [ -s "$backup_file" ]; then
+        local file_size=$(stat -c%s "$backup_file" 2>/dev/null || echo "0")
+        log "✅ 数据库备份完成：${backup_file} (${file_size} bytes)" "INFO"
+
+        # 记录部署历史（时间 | 分支 | Commit | 备份文件）
+        local git_branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")
+        local git_commit=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+        local deploy_time=$(date '+%Y-%m-%d %H:%M:%S')
+        local record_file="${record_dir}/deploy_records.txt"
+
+        # 追加记录
+        printf "| %s | %s | %s | %s |\n" \
+            "$deploy_time" "$git_branch" "$git_commit" "$backup_file" >> "$record_file"
+
+        log "📝 部署记录已保存：${record_file}" "INFO"
+
+        return 0
+    else
+        log "❌ 数据库备份失败" "ERROR"
+        rm -f "$backup_file"
+        return 1
+    fi
 }
 
 # 检查待应用的迁移
@@ -839,7 +917,8 @@ main() {
     check_alembic || { log "❌ Alembic 检查失败，终止部署" "ERROR"; exit 1; }  # 4. 检查迁移链
 
     # ===== 第二阶段：停服&部署（所有检查通过）=====
-    stop_project                         # 5. 停止容器
+    backup_database || { log "❌ 备份失败，终止部署" "ERROR"; exit 1; }   # 5. 备份数据库
+    stop_project                         # 6. 停止容器
     start_containers                     # 6. 构建镜像&启动容器
     show_containers_logs                 # 7. 显示日志
 
