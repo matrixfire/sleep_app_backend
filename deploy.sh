@@ -463,7 +463,7 @@ check_alembic() {
     local venv_path="${PROJECT_PATH}/.venv"
     if [ ! -d "$venv_path" ]; then
         log "📦 创建虚拟环境..." "INFO"
-        python3.10 -m venv "$venv_path" || { log "❌ 虚拟环境创建失败" "ERROR"; return 1; }
+        python3 -m venv "$venv_path" || { log "❌ 虚拟环境创建失败" "ERROR"; return 1; }
     fi
 
     # 激活虚拟环境
