@@ -33,3 +33,4 @@ docker-compose.yaml
 
 # 上传的静态文件不提交到git
 backend/static/upload
+"frontend/" 
