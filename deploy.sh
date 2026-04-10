@@ -454,8 +454,8 @@ check_alembic() {
     log "==========🔍 检查 Alembic 迁移链...==========" "INFO"
 
     # 检查 Python3 是否可用
-    if ! command -v python3.10 &> /dev/null; then
-        log "❌ 宿主机未安装 Python3.10，无法检查 Alembic 迁移链" "ERROR"
+    if ! command -v python3 &> /dev/null; then
+        log "❌ 宿主机未安装 Python3，无法检查 Alembic 迁移链" "ERROR"
         return 1
     fi
 
