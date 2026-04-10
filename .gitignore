@@ -2,9 +2,11 @@ __pycache__
 .specstory
 .claude
 .vscode
+.venv
 .idea
 .DS_Store
 .git
+CLAUDE.md
 
 backend/__pycache__
 backend/.vscode
