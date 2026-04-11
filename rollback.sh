@@ -170,7 +170,7 @@ restore_database() {
     local pre_restore_backup="${BACKUP_DIR}/pre_restore_$(date +%Y%m%d_%H%M%S).sql"
     log_warn "恢复前自动备份当前数据库到：$pre_restore_backup"
 
-    if docker exec mysql mysqldump -u root -p"$DB_PASSWORD" \
+    if docker exec mysql mysqldump -u root -pSc123456 \
         --single-transaction \
         --databases fastapiadmin > "$pre_restore_backup" 2>/dev/null; then
         local backup_size=$(stat -c%s "$pre_restore_backup" 2>/dev/null || echo "0")
@@ -183,14 +183,14 @@ restore_database() {
 
     # 恢复数据库
     log_info "开始恢复数据库..."
-    if docker exec -i mysql mysql -u root -p"$DB_PASSWORD" < "$backup_file"; then
+    if docker exec -i mysql mysql -u root -pSc123456 < "$backup_file"; then
         log_info "✅ 数据库恢复成功"
     else
         log_error "数据库恢复失败"
         # 尝试从预备份恢复
         if [ -n "$pre_restore_backup" ] && [ -f "$pre_restore_backup" ]; then
             log_warn "尝试从预备份恢复..."
-            docker exec -i mysql mysql -u root -p"$DB_PASSWORD" < "$pre_restore_backup"
+            docker exec -i mysql mysql -u root -pSc123456 < "$pre_restore_backup"
         fi
         return 1
     fi
@@ -200,7 +200,7 @@ restore_database() {
         log_error "数据完整性验证失败"
         if [ -n "$pre_restore_backup" ] && [ -f "$pre_restore_backup" ]; then
             log_warn "尝试从预备份恢复..."
-            docker exec -i mysql mysql -u root -p"$DB_PASSWORD" < "$pre_restore_backup"
+            docker exec -i mysql mysql -u root -pSc123456 < "$pre_restore_backup"
         fi
         return 1
     }
