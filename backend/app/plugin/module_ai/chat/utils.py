@@ -44,6 +44,7 @@ class AgnoFactory:
                 api_key=settings.OPENAI_API_KEY,
                 base_url=settings.OPENAI_BASE_URL,
                 temperature=self.AGENT_TEMPERATURE,
+                timeout=30.0,  # 增加超时时间到 30 秒（默认 5 秒太短）
             ),
             members=[fastapiadmin_agent],
             instructions=self.AGENT_INSTRUCTIONS,
