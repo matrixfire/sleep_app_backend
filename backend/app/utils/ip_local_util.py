@@ -9,6 +9,9 @@ class IpLocalUtil:
     """
     获取IP归属地工具类
     """
+    # IP 归属地缓存 (IP: Location)，限制最大 2000 条，防止内存溢出
+    _cache: dict[str, str] = {}
+    _MAX_CACHE_SIZE = 2000
 
     @classmethod
     def is_valid_ip(cls, ip: str) -> bool:
@@ -44,43 +47,52 @@ class IpLocalUtil:
     async def get_ip_location(cls, ip: str) -> str | None:
         """
         获取IP归属地信息。
-
-        参数:
-        - ip (str): IP地址。
-
-        返回:
-        - str | None: IP归属地信息，失败时返回"未知"或None。
         """
         # 校验IP格式
         if not cls.is_valid_ip(ip):
-            log.error(f"IP格式不合法: {ip}")
             return "未知"
 
         # 内网IP直接返回
         if cls.is_private_ip(ip):
             return "内网IP"
 
-        try:
-            # 使用ip-api.com API获取IP归属地信息
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                # 尝试使用 ip9.com.cn API
-                url = f"https://ip9.com.cn/get?ip={ip}"
-                response = await cls._make_api_request(client, url)
-                if response and response.json().get("ret") == 200:
-                    result = response.json().get("data", {})
-                    return f"{result.get('country', '')}-{result.get('prov', '')}-{result.get('city', '')}-{result.get('area', '')}-{result.get('isp', '')}"
+        # 检查缓存
+        if ip in cls._cache:
+            return cls._cache[ip]
 
-                # 尝试使用百度 API
+        # 简单的内存管理：超过阈值清空一半，防止内存溢出
+        if len(cls._cache) >= cls._MAX_CACHE_SIZE:
+            # 清除最早的一半数据（简单处理）
+            keys_to_remove = list(cls._cache.keys())[:1000]
+            for k in keys_to_remove:
+                cls._cache.pop(k, None)
+
+        try:
+            # 外部接口响应设置 10s 超时以保证查询成功率（后台异步执行，不阻塞接口）
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                # 1. 优先使用百度 API (响应速度通常最快)
                 url = f"https://qifu-api.baidubce.com/ip/geo/v1/district?ip={ip}"
                 response = await cls._make_api_request(client, url)
                 if response and response.json().get("code") == "Success":
                     data = response.json().get("data", {})
-                    # 修正原代码中的格式错误
-                    return f"{data.get('country', '')}-{data.get('prov', '')}-{data.get('city', '')}-{data.get('district', '')}-{data.get('isp', '')}"
+                    location = f"{data.get('country', '')}-{data.get('prov', '')}-{data.get('city', '')}-{data.get('district', '')}-{data.get('isp', '')}"
+                    cls._cache[ip] = location
+                    return location
+
+                # 2. 备用接口 ip9.com.cn
+                url = f"https://ip9.com.cn/get?ip={ip}"
+                response = await cls._make_api_request(client, url)
+                if response and response.json().get("ret") == 200:
+                    result = response.json().get("data", {})
+                    location = f"{result.get('country', '')}-{result.get('prov', '')}-{result.get('city', '')}-{result.get('area', '')}-{result.get('isp', '')}"
+                    cls._cache[ip] = location
+                    return location
 
         except Exception as e:
             log.error(f"获取IP归属地失败: {e}")
             return "未知"
+        
+        return "未知"
 
     @classmethod
     async def _make_api_request(cls, client: httpx.AsyncClient, url: str):

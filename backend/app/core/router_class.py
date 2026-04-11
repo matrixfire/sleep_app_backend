@@ -3,7 +3,7 @@ import time
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-from fastapi import Request, Response
+from fastapi import BackgroundTasks, Request, Response
 from fastapi.routing import APIRoute
 from user_agents import parse
 
@@ -37,6 +37,49 @@ class OperationLogRoute(APIRoute):
         - Response: FastAPI响应对象。
         """
         original_route_handler = super().get_route_handler()
+
+        async def record_operation_log(
+            req_path: str,
+            req_method: str,
+            req_payload: str,
+            req_ip: str | None,
+            req_os: str,
+            req_browser: str,
+            resp_code: int,
+            resp_json: str,
+            proc_time: str,
+            route_summary: str,
+            user_id: int | None,
+            log_type: int,
+            login_location: str | None = None,
+        ):
+            """异步记录操作日志的任务"""
+            # 如果没有位置信息且有IP，异步查询IP (此时工具类已有缓存)
+            if not login_location and req_ip:
+                login_location = await IpLocalUtil.get_ip_location(req_ip)
+
+            async with async_db_session() as session:
+                async with session.begin():
+                    auth = AuthSchema(db=session)
+                    await OperationLogService.create_log_service(
+                        data=OperationLogCreateSchema(
+                            type=log_type,
+                            request_path=req_path,
+                            request_method=req_method,
+                            request_payload=req_payload,
+                            request_ip=req_ip,
+                            login_location=login_location,
+                            request_os=req_os,
+                            request_browser=req_browser,
+                            response_code=resp_code,
+                            response_json=resp_json,
+                            process_time=proc_time,
+                            description=route_summary,
+                            created_id=user_id,
+                            updated_id=user_id,
+                        ),
+                        auth=auth,
+                    )
 
         async def custom_route_handler(request: Request) -> Response:
             """
@@ -123,41 +166,37 @@ class OperationLogRoute(APIRoute):
                 if request.client:
                     request_ip = request.client.host
 
-            login_location = await IpLocalUtil.get_ip_location(request_ip) if request_ip else None
+            # 优先从 scope 获取位置信息 (例如登录接口已查询并缓存)
+            login_location = request.scope.get("login_location")
 
             # 判断请求是否来自api文档
             referer = request.headers.get("referer")
             request_from_swagger = referer and referer.endswith("docs")
             request_from_redoc = referer and referer.endswith("redoc")
 
-            if request_from_swagger or request_from_redoc:
-                # 如果请求来自api文档，则不记录日志
-                pass
-            else:
-                async with async_db_session() as session:
-                    async with session.begin():
-                        auth = AuthSchema(db=session)
-                        await OperationLogService.create_log_service(
-                            data=OperationLogCreateSchema(
-                                type=log_type,
-                                request_path=request.url.path,
-                                request_method=request.method,
-                                request_payload=payload,
-                                request_ip=request_ip,
-                                login_location=login_location,
-                                request_os=user_agent.os.family,
-                                request_browser=user_agent.browser.family,
-                                response_code=response.status_code,
-                                response_json=response_data.decode()
-                                if isinstance(response_data, (bytes, bytearray))
-                                else str(response_data),
-                                process_time=process_time,
-                                description=route.summary,
-                                created_id=current_user_id,
-                                updated_id=current_user_id,
-                            ),
-                            auth=auth,
-                        )
+            if not (request_from_swagger or request_from_redoc):
+                # 将记录日志的任务加入后台执行，不再阻塞主响应
+                if not response.background:
+                    response.background = BackgroundTasks()
+
+                response.background.add_task(
+                    record_operation_log,
+                    req_path=request.url.path,
+                    req_method=request.method,
+                    req_payload=payload,
+                    req_ip=request_ip,
+                    req_os=user_agent.os.family,
+                    req_browser=user_agent.browser.family,
+                    resp_code=response.status_code,
+                    resp_json=response_data.decode()
+                    if isinstance(response_data, (bytes, bytearray))
+                    else str(response_data),
+                    proc_time=process_time,
+                    route_summary=route.summary,
+                    user_id=current_user_id,
+                    log_type=log_type,
+                    login_location=login_location,
+                )
 
             return response
 
