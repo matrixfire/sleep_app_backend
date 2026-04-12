@@ -7,6 +7,10 @@ LABEL maintainer="xxxx.com"
 # 设置时区
 ENV TZ Asia/Shanghai
 
+# 设置DNS服务器
+RUN echo "nameserver 8.8.8.8" > /etc/resolv.conf && \
+    echo "nameserver 114.114.114.114" >> /etc/resolv.conf
+
 # 设置容器内工作目录
 WORKDIR /home
 
