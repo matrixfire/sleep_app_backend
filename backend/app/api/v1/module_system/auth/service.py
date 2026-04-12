@@ -145,8 +145,7 @@ class LoginService:
             # 若没有 X-Forwarded-For 头，则使用 request.client.host
             request_ip = request.client.host if request.client else "127.0.0.1"
 
-        # 禁用IP查询，提高登录速度
-        login_location = "未知"
+        login_location = await IpLocalUtil.get_ip_location(request_ip)
         request.scope["login_location"] = login_location
 
         # 确保在请求上下文中设置用户名和会话ID

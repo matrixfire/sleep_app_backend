@@ -70,21 +70,21 @@ class IpLocalUtil:
         try:
             # 外部接口响应设置 10s 超时以保证查询成功率（后台异步执行，不阻塞接口）
             async with httpx.AsyncClient(timeout=10.0) as client:
-                # 1. 优先使用百度 API (响应速度通常最快)
-                url = f"https://qifu-api.baidubce.com/ip/geo/v1/district?ip={ip}"
-                response = await cls._make_api_request(client, url)
-                if response and response.json().get("code") == "Success":
-                    data = response.json().get("data", {})
-                    location = f"{data.get('country', '')}-{data.get('prov', '')}-{data.get('city', '')}-{data.get('district', '')}-{data.get('isp', '')}"
-                    cls._cache[ip] = location
-                    return location
-
-                # 2. 备用接口 ip9.com.cn
+                # 1. 优先使用 ip9.com.cn
                 url = f"https://ip9.com.cn/get?ip={ip}"
                 response = await cls._make_api_request(client, url)
                 if response and response.json().get("ret") == 200:
                     result = response.json().get("data", {})
                     location = f"{result.get('country', '')}-{result.get('prov', '')}-{result.get('city', '')}-{result.get('area', '')}-{result.get('isp', '')}"
+                    cls._cache[ip] = location
+                    return location
+
+                # 2. 备用接口 百度 API
+                url = f"https://qifu-api.baidubce.com/ip/geo/v1/district?ip={ip}"
+                response = await cls._make_api_request(client, url)
+                if response and response.json().get("code") == "Success":
+                    data = response.json().get("data", {})
+                    location = f"{data.get('country', '')}-{data.get('prov', '')}-{data.get('city', '')}-{data.get('district', '')}-{data.get('isp', '')}"
                     cls._cache[ip] = location
                     return location
 
