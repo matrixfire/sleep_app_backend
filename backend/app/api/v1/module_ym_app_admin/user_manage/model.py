@@ -1164,3 +1164,72 @@ class UserMixItemModel(ModelMixin):
         nullable=True,
         comment="更新时间",
     )
+
+
+class UserLoginLogModel(ModelMixin):
+    """
+    用户登录记录表
+    """
+
+    __tablename__: str = "user_login_log"
+    __table_args__: dict[str, str] = {"comment": "用户登录记录表"}
+    __loader_options__: list[str] = []
+
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        comment="用户 ID",
+    )
+    username: Mapped[Optional[str]] = mapped_column(
+        String(50),
+        default=None,
+        nullable=True,
+        comment="用户名",
+    )
+    nickname: Mapped[Optional[str]] = mapped_column(
+        String(50),
+        default=None,
+        nullable=True,
+        comment="昵称",
+    )
+    session_id: Mapped[Optional[str]] = mapped_column(
+        String(100),
+        default=None,
+        nullable=True,
+        comment="会话 session",
+    )
+    login_type: Mapped[Optional[str]] = mapped_column(
+        String(20),
+        default=None,
+        nullable=True,
+        comment="登录类型：app/小程序",
+    )
+    ip_address: Mapped[Optional[str]] = mapped_column(
+        String(50),
+        default=None,
+        nullable=True,
+        comment="IP 地址",
+    )
+    login_location: Mapped[Optional[str]] = mapped_column(
+        String(100),
+        default=None,
+        nullable=True,
+        comment="登录位置",
+    )
+    os_info: Mapped[Optional[str]] = mapped_column(
+        String(100),
+        default=None,
+        nullable=True,
+        comment="操作系统",
+    )
+    login_time: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        comment="登录时间",
+    )
+    create_time: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now,
+        nullable=True,
+        comment="创建时间",
+    )
