@@ -108,6 +108,20 @@ class ModelMixin(MappedBase):
         comment="更新时间",
         index=True,
     )
+    is_deleted: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        nullable=False,
+        comment="是否删除 (0:未删除 1:已删除)",
+        index=True,
+    )
+
+    # 软删除查询方法
+    @classmethod
+    def active(cls):
+        """只查询未删除的记录"""
+        from sqlalchemy import select
+        return select(cls).where(cls.is_deleted == 0)
 
 
 class UserMixin(MappedBase):

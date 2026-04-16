@@ -1,0 +1,51 @@
+"""用户管理模块模型包
+
+按业务域拆分：
+- log: 用户行为日志（浏览、播放、收藏、分享、登录）
+- record: 用户业务记录（睡眠、小憩、呼吸、专注、冥想）
+- preference: 用户偏好设置
+- mix: 用户混音
+- favorite: 用户收藏
+"""
+
+from .favorite import UserFavoriteModel
+from .log import (
+    UserBrowseLogModel,
+    UserFavoriteLogModel,
+    UserLoginLogModel,
+    UserPlayLogModel,
+    UserShareLogModel,
+)
+from .mix import UserMixItemModel, UserMixModel
+from .preference import UserPreferenceModel
+from .record import (
+    UserBreathRecordModel,
+    UserFocusRecordModel,
+    UserFocusRecordTagModel,
+    UserMeditationRecordModel,
+    UserNapRecordModel,
+    UserSleepRecordModel,
+)
+
+__all__ = [
+    # 日志
+    "UserBrowseLogModel",
+    "UserPlayLogModel",
+    "UserFavoriteLogModel",
+    "UserShareLogModel",
+    "UserLoginLogModel",
+    # 收藏
+    "UserFavoriteModel",
+    # 记录
+    "UserSleepRecordModel",
+    "UserNapRecordModel",
+    "UserBreathRecordModel",
+    "UserFocusRecordModel",
+    "UserFocusRecordTagModel",
+    "UserMeditationRecordModel",
+    # 偏好
+    "UserPreferenceModel",
+    # 混音
+    "UserMixModel",
+    "UserMixItemModel",
+]
