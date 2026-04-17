@@ -96,7 +96,7 @@ class Settings(BaseSettings):
     DATABASE_HOST: str = "localhost"
     DATABASE_PORT: int = 3306
     DATABASE_USER: str = "root"
-    DATABASE_PASSWORD: str = "ServBay.dev"
+    DATABASE_PASSWORD: str = "root"
     DATABASE_NAME: str = "fastapiadmin"
 
     # ================================================= #

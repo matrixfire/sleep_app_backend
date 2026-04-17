@@ -1,0 +1,644 @@
+/*
+ * 助眠、冥想、专注综合平台
+ * 数据库版本：最终定稿版
+ * 规范：
+ * 1. 所有表必带 create_time / update_time
+ * 2. 状态 0=禁用/否 1=启用/是
+ * 3. 时长单位：秒
+ * 4. 历史快照冗余，不随用户信息变更而变化
+ * 5. 频道 → 分类 → 声音 → 音频 → 朗读者 → 偏好设置 完整链路
+ */
+
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- ----------------------------
+-- 1. 频道表
+-- ----------------------------
+DROP TABLE IF EXISTS `channel`;
+CREATE TABLE `channel` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '频道ID',
+  name VARCHAR(50) NOT NULL COMMENT '频道名称：睡眠、冥想、声音',
+  description VARCHAR(255) DEFAULT NULL COMMENT '频道描述',
+  sort INT DEFAULT 0 COMMENT '排序',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_name` (`name`)
+) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='频道表';
+
+-- ----------------------------
+-- 2. 分类表
+-- ----------------------------
+DROP TABLE IF EXISTS `category`;
+CREATE TABLE `category` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '分类ID',
+  channel_id INT UNSIGNED NOT NULL COMMENT '所属频道ID',
+  parent_id INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '父分类ID，0=顶级',
+  name VARCHAR(50) NOT NULL COMMENT '分类名称',
+  level INT NOT NULL DEFAULT 1 COMMENT '层级 1/2/3',
+  level_path VARCHAR(255) NOT NULL DEFAULT '' COMMENT '全路径 1,2,3',
+  sort INT DEFAULT 0 COMMENT '同级排序',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_channel_id` (`channel_id`),
+  KEY `idx_parent_id` (`parent_id`)
+) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='树形分类表';
+
+-- ----------------------------
+-- 3. 通用标签表（已按最新需求修改）
+-- ----------------------------
+DROP TABLE IF EXISTS `tag`;
+CREATE TABLE `tag` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '标签ID',
+  tag_type VARCHAR(32) NOT NULL COMMENT '标签类型：sleep、nap、focus、breath、meditation',
+  name VARCHAR(50) NOT NULL COMMENT '标签名称',
+  sort INT DEFAULT 0 COMMENT '排序',
+  is_enabled TINYINT DEFAULT 1 COMMENT '是否启用：0禁用 1启用',
+  remark VARCHAR(255) DEFAULT NULL COMMENT '备注',
+  tag_image VARCHAR(255) DEFAULT NULL COMMENT '标签图片',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_tag_type (tag_type),
+  KEY idx_is_enabled (is_enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='通用标签表';
+
+-- ----------------------------
+-- 4. 朗读者信息表
+-- ----------------------------
+DROP TABLE IF EXISTS `reader`;
+CREATE TABLE `reader` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '朗读者ID',
+  name VARCHAR(50) NOT NULL COMMENT '朗读者姓名',
+  gender TINYINT DEFAULT 0 COMMENT '0未知 1男 2女',
+  language_type VARCHAR(100) DEFAULT NULL COMMENT '语言类型：中文,英文,日文 逗号分隔',
+  intro TEXT DEFAULT NULL COMMENT '朗读者简介',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='朗读者信息表';
+
+-- ----------------------------
+-- 5. 声音主表
+-- ----------------------------
+DROP TABLE IF EXISTS `sound`;
+CREATE TABLE `sound` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '声音ID',
+  name VARCHAR(100) NOT NULL COMMENT '声音标题',
+  channel_id INT UNSIGNED NOT NULL COMMENT '所属频道ID',
+  channel_name VARCHAR(50) DEFAULT NULL COMMENT '频道名称（冗余）',
+  category_id INT UNSIGNED NOT NULL COMMENT '分类ID',
+  category_path VARCHAR(255) DEFAULT NULL COMMENT '分类全路径',
+  sort INT DEFAULT 0 COMMENT '排序',
+  is_online TINYINT DEFAULT 1 COMMENT '0下架 1上架',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_channel_id (channel_id),
+  KEY idx_category_id (category_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='声音主表（合集）';
+
+-- ----------------------------
+-- 6. 声音音频明细表
+-- ----------------------------
+DROP TABLE IF EXISTS `sound_audio`;
+CREATE TABLE `sound_audio` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '音频ID',
+  sound_id INT UNSIGNED NOT NULL COMMENT '所属声音ID',
+  name VARCHAR(100) DEFAULT NULL COMMENT '音频名称',
+  chapter INT DEFAULT NULL COMMENT '章节序号',
+  duration INT DEFAULT 0 COMMENT '时长(秒)',
+  audio_url VARCHAR(255) NOT NULL COMMENT '音频地址',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='声音音频明细表';
+
+-- ----------------------------
+-- 7. 音频-朗读者信息表（独立存储，不关联reader）
+-- ----------------------------
+DROP TABLE IF EXISTS `sound_audio_reader`;
+CREATE TABLE `sound_audio_reader` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID',
+  sound_audio_id INT UNSIGNED NOT NULL COMMENT '音频ID',
+  reader_name VARCHAR(50) NOT NULL COMMENT '朗读者姓名',
+  language_type VARCHAR(20) NOT NULL COMMENT '语言类型：中文/英文/日文',
+  intro TEXT DEFAULT NULL COMMENT '朗读者简介',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_sound_audio_id (sound_audio_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='音频朗读者信息表';
+
+-- ----------------------------
+-- 8. 声音与标签关联表
+-- ----------------------------
+DROP TABLE IF EXISTS `sound_tag`;
+CREATE TABLE `sound_tag` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '关联ID',
+  sound_id INT UNSIGNED NOT NULL COMMENT '声音ID',
+  tag_id INT UNSIGNED NOT NULL COMMENT '标签ID',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_sound_tag (sound_id, tag_id),
+  KEY idx_sound_id (sound_id),
+  KEY idx_tag_id (tag_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='声音标签关联表';
+
+-- ----------------------------
+-- 9. 声音操作日志表
+-- ----------------------------
+DROP TABLE IF EXISTS `sound_operate_log`;
+CREATE TABLE `sound_operate_log` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '日志ID',
+  admin_id INT UNSIGNED NOT NULL COMMENT '管理员ID',
+  admin_name VARCHAR(50) DEFAULT NULL COMMENT '管理员名称',
+  sound_id INT UNSIGNED NOT NULL COMMENT '声音ID',
+  sound_name VARCHAR(100) DEFAULT NULL COMMENT '声音名称',
+  operate_type VARCHAR(50) NOT NULL COMMENT '操作类型',
+  operate_desc VARCHAR(255) DEFAULT NULL COMMENT '操作描述',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='声音操作审计日志';
+
+-- ----------------------------
+-- 10. 用户浏览日志
+-- ----------------------------
+DROP TABLE IF EXISTS `user_browse_log`;
+CREATE TABLE `user_browse_log` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '日志ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  sound_id INT UNSIGNED NOT NULL COMMENT '声音ID',
+  nickname VARCHAR(50) DEFAULT NULL COMMENT '昵称',
+  username VARCHAR(50) DEFAULT NULL COMMENT '姓名',
+  phone VARCHAR(20) DEFAULT NULL COMMENT '手机号',
+  gender TINYINT DEFAULT NULL COMMENT '性别',
+  sound_name VARCHAR(100) DEFAULT NULL COMMENT '声音名',
+  channel_name VARCHAR(50) DEFAULT NULL COMMENT '频道',
+  category_path VARCHAR(255) DEFAULT NULL COMMENT '分类路径',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户浏览历史';
+
+-- ----------------------------
+-- 11. 用户播放日志
+-- ----------------------------
+DROP TABLE IF EXISTS `user_play_log`;
+CREATE TABLE `user_play_log` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '日志ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  sound_id INT UNSIGNED NOT NULL COMMENT '声音ID',
+  audio_id INT UNSIGNED DEFAULT NULL COMMENT '音频ID',
+  nickname VARCHAR(50) DEFAULT NULL COMMENT '昵称',
+  username VARCHAR(50) DEFAULT NULL COMMENT '姓名',
+  phone VARCHAR(20) DEFAULT NULL COMMENT '手机号',
+  gender TINYINT DEFAULT NULL COMMENT '性别',
+  sound_name VARCHAR(100) DEFAULT NULL COMMENT '声音名',
+  channel_name VARCHAR(50) DEFAULT NULL COMMENT '频道',
+  category_path VARCHAR(255) DEFAULT NULL COMMENT '分类路径',
+  progress INT DEFAULT 0 COMMENT '播放进度(秒)',
+  duration INT DEFAULT 0 COMMENT '总时长(秒)',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户播放历史';
+
+-- ----------------------------
+-- 12. 用户收藏日志
+-- ----------------------------
+DROP TABLE IF EXISTS `user_favorite_log`;
+CREATE TABLE `user_favorite_log` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '日志ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  sound_id INT UNSIGNED NOT NULL COMMENT '声音ID',
+  nickname VARCHAR(50) DEFAULT NULL COMMENT '昵称',
+  username VARCHAR(50) DEFAULT NULL COMMENT '姓名',
+  phone VARCHAR(20) DEFAULT NULL COMMENT '手机号',
+  gender TINYINT DEFAULT NULL COMMENT '性别',
+  sound_name VARCHAR(100) DEFAULT NULL COMMENT '声音名',
+  channel_name VARCHAR(50) DEFAULT NULL COMMENT '频道',
+  category_path VARCHAR(255) DEFAULT NULL COMMENT '分类路径',
+  action TINYINT NOT NULL COMMENT '1收藏 2取消',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户收藏历史（行为日志）';
+
+-- ----------------------------
+-- 13. 用户收藏表（有效收藏，最终状态）
+-- ----------------------------
+DROP TABLE IF EXISTS `user_favorite`;
+CREATE TABLE `user_favorite` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '收藏ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  sound_id INT UNSIGNED NOT NULL COMMENT '声音ID',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1已收藏 0取消收藏',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_sound (user_id, sound_id),
+  KEY idx_user_id (user_id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户收藏表（当前有效收藏）';
+
+-- ----------------------------
+-- 14. 用户分享日志
+-- ----------------------------
+DROP TABLE IF EXISTS `user_share_log`;
+CREATE TABLE `user_share_log` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '日志ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  sound_id INT UNSIGNED NOT NULL COMMENT '声音ID',
+  nickname VARCHAR(50) DEFAULT NULL COMMENT '昵称',
+  username VARCHAR(50) DEFAULT NULL COMMENT '姓名',
+  phone VARCHAR(20) DEFAULT NULL COMMENT '手机号',
+  gender TINYINT DEFAULT NULL COMMENT '性别',
+  sound_name VARCHAR(100) DEFAULT NULL COMMENT '声音名',
+  channel_name VARCHAR(50) DEFAULT NULL COMMENT '频道',
+  category_path VARCHAR(255) DEFAULT NULL COMMENT '分类路径',
+  share_type VARCHAR(20) DEFAULT NULL COMMENT '分享类型',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户分享历史';
+
+-- ----------------------------
+-- 15. 用户睡眠记录表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_sleep_record`;
+CREATE TABLE `user_sleep_record` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '睡眠记录ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  sleep_start DATETIME NOT NULL COMMENT '开始时间',
+  sleep_end DATETIME DEFAULT NULL COMMENT '结束时间',
+  plan_duration INT DEFAULT 0 COMMENT '预计时长(秒)',
+  real_duration INT DEFAULT 0 COMMENT '实际时长(秒)',
+  bg_sound_id INT UNSIGNED DEFAULT NULL COMMENT '背景声音ID',
+  alarm_on TINYINT DEFAULT 0 COMMENT '闹钟开关',
+  alarm_id INT UNSIGNED DEFAULT NULL COMMENT '闹钟ID',
+  light_music_id INT UNSIGNED DEFAULT NULL COMMENT '轻唤醒音乐ID',
+  volume TINYINT DEFAULT 0 COMMENT '音量',
+  vibration_on TINYINT DEFAULT 0 COMMENT '震动',
+  auto_play TINYINT DEFAULT 0 COMMENT '自动播放',
+  score TINYINT DEFAULT NULL COMMENT '睡眠评分',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_bg_sound_id (bg_sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户睡眠记录';
+
+-- ----------------------------
+-- 16. 用户小憩记录表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_nap_record`;
+CREATE TABLE `user_nap_record` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '小憩记录ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  nap_start DATETIME NOT NULL COMMENT '开始时间',
+  nap_end DATETIME DEFAULT NULL COMMENT '结束时间',
+  plan_duration INT DEFAULT 0 COMMENT '预计时长(秒)',
+  real_duration INT DEFAULT 0 COMMENT '实际时长(秒)',
+  bg_sound_id INT UNSIGNED DEFAULT NULL COMMENT '背景声音ID',
+  alarm_on TINYINT DEFAULT 0 COMMENT '闹钟开关',
+  alarm_id INT UNSIGNED DEFAULT NULL COMMENT '闹钟ID',
+  volume TINYINT DEFAULT 0 COMMENT '音量',
+  vibration_on TINYINT DEFAULT 0 COMMENT '震动',
+  auto_play TINYINT DEFAULT 0 COMMENT '自动播放',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_bg_sound_id (bg_sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户小憩记录';
+
+-- ----------------------------
+-- 17. 用户呼吸训练记录表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_breath_record`;
+CREATE TABLE `user_breath_record` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '呼吸记录ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  breath_start DATETIME NOT NULL COMMENT '开始时间',
+  breath_end DATETIME DEFAULT NULL COMMENT '结束时间',
+  plan_duration INT DEFAULT 0 COMMENT '预计时长(秒)',
+  real_duration INT DEFAULT 0 COMMENT '实际时长(秒)',
+  bg_sound_id INT UNSIGNED DEFAULT NULL COMMENT '背景声音ID',
+  is_breath_guide_on TINYINT DEFAULT 1 COMMENT '是否开启呼吸引导：0关闭 1开启，默认开启',
+  vibration_on TINYINT DEFAULT 0 COMMENT '震动',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_bg_sound_id (bg_sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户呼吸训练记录';
+
+-- ----------------------------
+-- 18. 用户专注记录表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_focus_record`;
+CREATE TABLE `user_focus_record` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '专注记录ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  focus_start DATETIME NOT NULL COMMENT '开始时间',
+  focus_end DATETIME DEFAULT NULL COMMENT '结束时间',
+  plan_duration INT DEFAULT 0 COMMENT '预计时长(秒)',
+  real_duration INT DEFAULT 0 COMMENT '实际时长(秒)',
+  focus_mode VARCHAR(20) DEFAULT NULL COMMENT '模式',
+  bg_sound_id INT UNSIGNED DEFAULT NULL COMMENT '背景声音ID',
+  tomato_short_rest INT DEFAULT 0 COMMENT '短休息',
+  tomato_long_rest INT DEFAULT 0 COMMENT '长休息',
+  is_finished TINYINT DEFAULT 0 COMMENT '是否完成',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_bg_sound_id (bg_sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户专注记录';
+
+-- ----------------------------
+-- 19. 专注-标签关联表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_focus_record_tag`;
+CREATE TABLE `user_focus_record_tag` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '关联ID',
+  focus_record_id BIGINT UNSIGNED NOT NULL COMMENT '专注ID',
+  tag_id INT UNSIGNED NOT NULL COMMENT '标签ID',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_focus_tag (focus_record_id, tag_id),
+  KEY idx_tag_id (tag_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='专注标签关联表';
+
+-- ----------------------------
+-- 20. 用户冥想记录表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_meditation_record`;
+CREATE TABLE `user_meditation_record` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '冥想记录ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  bg_sound_id INT UNSIGNED DEFAULT NULL COMMENT '背景声音ID',
+  bg_sound_audio_id INT UNSIGNED DEFAULT NULL COMMENT '具体音频ID',
+  meditation_start DATETIME NOT NULL COMMENT '开始时间',
+  meditation_end DATETIME DEFAULT NULL COMMENT '结束时间',
+  plan_duration INT DEFAULT 0 COMMENT '预计时长(秒)',
+  real_duration INT DEFAULT 0 COMMENT '实际时长(秒)',
+  is_finished TINYINT DEFAULT 0 COMMENT '是否完成',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_bg_sound_id (bg_sound_id),
+  KEY idx_bg_sound_audio_id (bg_sound_audio_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户冥想记录';
+
+-- ----------------------------
+-- 21. 用户留言反馈表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_feedback`;
+CREATE TABLE `user_feedback` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '留言ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  username VARCHAR(50) DEFAULT NULL COMMENT '用户名快照',
+  phone VARCHAR(20) DEFAULT NULL COMMENT '手机号快照',
+  feedback_type TINYINT NOT NULL COMMENT '1功能 2BUG 3建议',
+  content TEXT NOT NULL COMMENT '内容',
+  image VARCHAR(255) DEFAULT NULL COMMENT '单张图片',
+  source_path VARCHAR(255) DEFAULT NULL COMMENT '来源页面',
+  device_info VARCHAR(100) DEFAULT NULL COMMENT '设备系统版本',
+  read_status TINYINT NOT NULL DEFAULT 0 COMMENT '0未读 1已读',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_read_status (read_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户留言反馈表';
+
+-- ----------------------------
+-- 22. 用户消息表（站内+短信）
+-- ----------------------------
+DROP TABLE IF EXISTS `user_message`;
+CREATE TABLE `user_message` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '消息ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  username VARCHAR(50) DEFAULT NULL COMMENT '用户名快照',
+  phone VARCHAR(20) DEFAULT NULL COMMENT '接收手机号',
+  msg_type TINYINT NOT NULL COMMENT '1站内 2短信',
+  content TEXT NOT NULL COMMENT '内容',
+  send_status TINYINT DEFAULT 0 COMMENT '发送状态：0未发送 1发送中 2成功 3失败',
+  read_status TINYINT DEFAULT 0 COMMENT '读取状态：0未读 1已读',
+  read_time DATETIME DEFAULT NULL COMMENT '读取时间',
+  send_time DATETIME DEFAULT NULL COMMENT '发送时间',
+  feedback_id BIGINT UNSIGNED DEFAULT NULL COMMENT '关联留言ID',
+  admin_id INT UNSIGNED DEFAULT NULL COMMENT '管理员ID',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_feedback_id (feedback_id),
+  KEY idx_msg_type (msg_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户消息表';
+
+-- ----------------------------
+-- 23. 用户闹铃表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_alarm`;
+CREATE TABLE `user_alarm` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '闹铃ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  alarm_type TINYINT NOT NULL COMMENT '1闹铃 2唤醒',
+  name VARCHAR(100) DEFAULT NULL COMMENT '名称',
+  bg_image VARCHAR(255) DEFAULT NULL COMMENT '背景图',
+  duration INT DEFAULT 0 COMMENT '时长(秒)',
+  sound_id INT UNSIGNED DEFAULT NULL COMMENT '声音ID',
+  is_enabled TINYINT NOT NULL DEFAULT 1 COMMENT '0禁用 1启用',
+  remark VARCHAR(255) DEFAULT NULL COMMENT '备注',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户闹铃表';
+
+-- ----------------------------
+-- 24. 呼吸法声音表
+-- ----------------------------
+DROP TABLE IF EXISTS `breath_sound`;
+CREATE TABLE `breath_sound` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '呼吸法ID',
+  name VARCHAR(100) NOT NULL COMMENT '名称',
+  image VARCHAR(255) DEFAULT NULL COMMENT '封面',
+  duration INT DEFAULT 0 COMMENT '时长(秒)',
+  sound_id INT UNSIGNED NOT NULL COMMENT '声音ID',
+  is_enabled TINYINT NOT NULL DEFAULT 1 COMMENT '0禁用 1启用',
+  remark VARCHAR(255) DEFAULT NULL COMMENT '备注',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='呼吸法声音表';
+
+-- ----------------------------
+-- 25. 呼吸法-标签关联表
+-- ----------------------------
+DROP TABLE IF EXISTS `breath_sound_tag`;
+CREATE TABLE `breath_sound_tag` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '关联ID',
+  breath_sound_id INT UNSIGNED NOT NULL COMMENT '呼吸法ID',
+  tag_id INT UNSIGNED NOT NULL COMMENT '标签ID',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_breath_tag (breath_sound_id, tag_id),
+  KEY idx_breath_sound_id (breath_sound_id),
+  KEY idx_tag_id (tag_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='呼吸法标签关联表';
+
+-- ----------------------------
+-- 26. 系统声音表
+-- ----------------------------
+DROP TABLE IF EXISTS `system_sound`;
+CREATE TABLE `system_sound` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID',
+  sound_name VARCHAR(100) NOT NULL COMMENT '声音名称',
+  image VARCHAR(255) DEFAULT NULL COMMENT '图片',
+  duration INT DEFAULT 0 COMMENT '时长(秒)',
+  source TINYINT NOT NULL COMMENT '1声音库 2上传',
+  is_enabled TINYINT NOT NULL DEFAULT 1 COMMENT '0禁用 1启用',
+  remark VARCHAR(255) DEFAULT NULL COMMENT '备注',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_source (source),
+  KEY idx_is_enabled (is_enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统声音表';
+
+-- ----------------------------
+-- 27. 用户混音主表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_mix`;
+CREATE TABLE `user_mix` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '混音ID',
+  mix_name VARCHAR(100) NOT NULL COMMENT '名称',
+  bg_image VARCHAR(255) DEFAULT NULL COMMENT '背景图',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户混音主表';
+
+-- ----------------------------
+-- 28. 混音详情表
+-- ----------------------------
+DROP TABLE IF EXISTS `user_mix_item`;
+CREATE TABLE `user_mix_item` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '详情ID',
+  mix_id BIGINT UNSIGNED NOT NULL COMMENT '混音ID',
+  sound_id INT UNSIGNED NOT NULL COMMENT '声音ID',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mix_sound (mix_id, sound_id),
+  KEY idx_mix_id (mix_id),
+  KEY idx_sound_id (sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='混音声音明细表';
+
+-- ----------------------------
+-- 29. 每日推荐表
+-- ----------------------------
+DROP TABLE IF EXISTS `daily_recommend`;
+CREATE TABLE `daily_recommend` (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '推荐ID',
+  title VARCHAR(100) NOT NULL COMMENT '标题',
+  content TEXT DEFAULT NULL COMMENT '内容',
+  image VARCHAR(255) DEFAULT NULL COMMENT '图片',
+  author VARCHAR(50) DEFAULT NULL COMMENT '作者',
+  effect_start_date DATE NOT NULL COMMENT '生效开始日期',
+  effect_end_date DATE NOT NULL COMMENT '生效结束日期',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1正常 2异常',
+  remark VARCHAR(255) DEFAULT NULL COMMENT '备注',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_effect_date (effect_start_date, effect_end_date),
+  KEY idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='每日推荐表';
+
+-- ----------------------------
+-- 30. 用户偏好设置表（单用户单条记录）
+-- ----------------------------
+DROP TABLE IF EXISTS `user_preference`;
+CREATE TABLE `user_preference` (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  user_id INT UNSIGNED NOT NULL COMMENT '用户ID',
+  pref_sound_id INT UNSIGNED DEFAULT NULL COMMENT '偏好声音ID，关联system_sound表',
+
+  -- 功能总开关
+  is_sleep_on TINYINT DEFAULT 1 COMMENT '睡眠开启：默认开启',
+  is_nap_on TINYINT DEFAULT 1 COMMENT '小憩开启：默认开启',
+  is_focus_on TINYINT DEFAULT 1 COMMENT '专注开启：默认开启',
+  is_breath_on TINYINT DEFAULT 1 COMMENT '呼吸开启：默认开启',
+  is_meditation_on TINYINT DEFAULT 1 COMMENT '冥想开启：默认开启',
+  is_mix_play_on TINYINT DEFAULT 1 COMMENT '与其他音乐同时播放：默认开启',
+
+  -- 睡眠模块
+  sleep_volume INT DEFAULT NULL COMMENT '睡眠音量 0-100',
+  sleep_alarm_url VARCHAR(255) DEFAULT NULL COMMENT '睡眠闹铃音频地址',
+  sleep_alarm_bg VARCHAR(255) DEFAULT NULL COMMENT '睡眠闹铃背景图',
+  sleep_wake_url VARCHAR(255) DEFAULT NULL COMMENT '睡眠唤醒音频地址',
+  sleep_wake_bg VARCHAR(255) DEFAULT NULL COMMENT '睡眠唤醒背景图',
+  sleep_sound_url VARCHAR(255) DEFAULT NULL COMMENT '睡眠声音URL',
+  sleep_sound_bg VARCHAR(255) DEFAULT NULL COMMENT '睡眠声音背景图',
+  is_sleep_vibrate_on TINYINT DEFAULT 0 COMMENT '睡眠震动开启',
+  is_sleep_auto_play TINYINT DEFAULT 0 COMMENT '睡眠自动播放',
+
+  -- 小憩模块
+  nap_volume INT DEFAULT NULL COMMENT '小憩音量 0-100',
+  nap_alarm_url VARCHAR(255) DEFAULT NULL COMMENT '小憩闹铃音频地址',
+  nap_alarm_bg VARCHAR(255) DEFAULT NULL COMMENT '小憩闹铃背景图',
+  nap_sound_url VARCHAR(255) DEFAULT NULL COMMENT '小憩声音URL',
+  nap_sound_bg VARCHAR(255) DEFAULT NULL COMMENT '小憩声音背景图',
+  is_nap_vibrate_on TINYINT DEFAULT 0 COMMENT '小憩震动开启',
+  is_nap_auto_play TINYINT DEFAULT 0 COMMENT '小憩自动播放',
+
+  -- 专注模块
+  focus_duration INT DEFAULT NULL COMMENT '专注时长（分钟）',
+  focus_tags VARCHAR(255) DEFAULT NULL COMMENT '专注标签，多个英文逗号分隔',
+  focus_mode VARCHAR(32) DEFAULT NULL COMMENT '专注模式',
+  focus_music_url VARCHAR(255) DEFAULT NULL COMMENT '专注音乐URL',
+  focus_music_bg VARCHAR(255) DEFAULT NULL COMMENT '专注音乐背景图',
+  tomato_short_rest INT DEFAULT NULL COMMENT '番茄短休息时长（分钟）',
+  tomato_long_rest INT DEFAULT NULL COMMENT '番茄长休息时长（分钟）',
+
+  -- 呼吸模块
+  breath_duration INT DEFAULT NULL COMMENT '呼吸法时长（分钟）',
+  is_breath_sound_on TINYINT DEFAULT 1 COMMENT '呼吸声音是否开启',
+  is_breath_vibrate_on TINYINT DEFAULT 0 COMMENT '呼吸震动是否开启',
+  breath_sound_url VARCHAR(255) DEFAULT NULL COMMENT '呼吸声音地址',
+  breath_sound_bg VARCHAR(255) DEFAULT NULL COMMENT '呼吸声音背景图',
+
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_id (user_id),
+  KEY idx_pref_sound_id (pref_sound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户偏好设置表';
+
+SET FOREIGN_KEY_CHECKS = 1;
