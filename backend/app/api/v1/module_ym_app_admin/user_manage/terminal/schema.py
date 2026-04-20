@@ -144,3 +144,229 @@ class TerminalUserQueryParam:
             self.updated_time = (QueueEnum.between.value, (updated_time[0], updated_time[1]))
         if last_login and len(last_login) == 2:
             self.last_login = (QueueEnum.between.value, (last_login[0], last_login[1]))
+
+
+class TerminalFavoriteLogQueryParam:
+    """运营端：终端用户收藏行为日志查询参数"""
+
+    def __init__(
+        self,
+        username: str | None = Query(None, description="用户名模糊"),
+        nickname: str | None = Query(None, description="昵称模糊"),
+        phone: str | None = Query(None, description="手机号模糊"),
+        sound_name: str | None = Query(None, description="声音名模糊"),
+        channel_name: str | None = Query(None, description="频道模糊"),
+        action: int | None = Query(None, description="操作 1收藏 2取消"),
+        created_time: list[DateTimeStr] | None = Query(
+            None,
+            description="行为时间范围",
+            examples=["2025-01-01 00:00:00", "2025-12-31 23:59:59"],
+        ),
+    ) -> None:
+        self.username = (QueueEnum.like.value, username)
+        self.nickname = (QueueEnum.like.value, nickname)
+        self.phone = (QueueEnum.like.value, phone)
+        self.sound_name = (QueueEnum.like.value, sound_name)
+        self.channel_name = (QueueEnum.like.value, channel_name)
+        self.action = (QueueEnum.eq.value, action)
+        if created_time and len(created_time) == 2:
+            self.created_time = (QueueEnum.between.value, (created_time[0], created_time[1]))
+
+
+class TerminalPlayLogQueryParam:
+    """运营端：终端用户播放日志查询参数"""
+
+    def __init__(
+        self,
+        username: str | None = Query(None, description="用户名模糊"),
+        nickname: str | None = Query(None, description="昵称模糊"),
+        phone: str | None = Query(None, description="手机号模糊"),
+        sound_name: str | None = Query(None, description="声音名模糊"),
+        channel_name: str | None = Query(None, description="频道模糊"),
+        created_time: list[DateTimeStr] | None = Query(
+            None,
+            description="行为时间范围",
+            examples=["2025-01-01 00:00:00", "2025-12-31 23:59:59"],
+        ),
+    ) -> None:
+        self.username = (QueueEnum.like.value, username)
+        self.nickname = (QueueEnum.like.value, nickname)
+        self.phone = (QueueEnum.like.value, phone)
+        self.sound_name = (QueueEnum.like.value, sound_name)
+        self.channel_name = (QueueEnum.like.value, channel_name)
+        if created_time and len(created_time) == 2:
+            self.created_time = (QueueEnum.between.value, (created_time[0], created_time[1]))
+
+
+class TerminalBrowseLogQueryParam:
+    """运营端：终端用户浏览日志查询参数"""
+
+    def __init__(
+        self,
+        username: str | None = Query(None, description="用户名模糊"),
+        nickname: str | None = Query(None, description="昵称模糊"),
+        phone: str | None = Query(None, description="手机号模糊"),
+        sound_name: str | None = Query(None, description="声音名模糊"),
+        channel_name: str | None = Query(None, description="频道模糊"),
+        created_time: list[DateTimeStr] | None = Query(
+            None,
+            description="行为时间范围",
+            examples=["2025-01-01 00:00:00", "2025-12-31 23:59:59"],
+        ),
+    ) -> None:
+        self.username = (QueueEnum.like.value, username)
+        self.nickname = (QueueEnum.like.value, nickname)
+        self.phone = (QueueEnum.like.value, phone)
+        self.sound_name = (QueueEnum.like.value, sound_name)
+        self.channel_name = (QueueEnum.like.value, channel_name)
+        if created_time and len(created_time) == 2:
+            self.created_time = (QueueEnum.between.value, (created_time[0], created_time[1]))
+
+
+class TerminalShareLogQueryParam:
+    """运营端：终端用户分享日志查询参数"""
+
+    def __init__(
+        self,
+        username: str | None = Query(None, description="用户名模糊"),
+        nickname: str | None = Query(None, description="昵称模糊"),
+        phone: str | None = Query(None, description="手机号模糊"),
+        sound_name: str | None = Query(None, description="声音名模糊"),
+        channel_name: str | None = Query(None, description="频道模糊"),
+        share_type: str | None = Query(None, description="分享类型模糊"),
+        created_time: list[DateTimeStr] | None = Query(
+            None,
+            description="行为时间范围",
+            examples=["2025-01-01 00:00:00", "2025-12-31 23:59:59"],
+        ),
+    ) -> None:
+        self.username = (QueueEnum.like.value, username)
+        self.nickname = (QueueEnum.like.value, nickname)
+        self.phone = (QueueEnum.like.value, phone)
+        self.sound_name = (QueueEnum.like.value, sound_name)
+        self.channel_name = (QueueEnum.like.value, channel_name)
+        self.share_type = (QueueEnum.like.value, share_type)
+        if created_time and len(created_time) == 2:
+            self.created_time = (QueueEnum.between.value, (created_time[0], created_time[1]))
+
+
+class TerminalLoginLogQueryParam:
+    """运营端：终端用户登录记录查询参数"""
+
+    def __init__(
+        self,
+        username: str | None = Query(None, description="用户名模糊"),
+        nickname: str | None = Query(None, description="昵称模糊"),
+        ip_address: str | None = Query(None, description="IP 模糊"),
+        login_location: str | None = Query(None, description="登录位置模糊"),
+        login_type: str | None = Query(None, description="登录类型模糊"),
+        os_info: str | None = Query(None, description="操作系统模糊"),
+        login_time: list[DateTimeStr] | None = Query(
+            None,
+            description="登录时间范围",
+            examples=["2025-01-01 00:00:00", "2025-12-31 23:59:59"],
+        ),
+    ) -> None:
+        self.username = (QueueEnum.like.value, username)
+        self.nickname = (QueueEnum.like.value, nickname)
+        self.ip_address = (QueueEnum.like.value, ip_address)
+        self.login_location = (QueueEnum.like.value, login_location)
+        self.login_type = (QueueEnum.like.value, login_type)
+        self.os_info = (QueueEnum.like.value, os_info)
+        if login_time and len(login_time) == 2:
+            self.login_time = (QueueEnum.between.value, (login_time[0], login_time[1]))
+
+
+class TerminalFavoriteLogOutSchema(BaseModel):
+    """运营端：终端用户收藏行为日志"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    sound_id: int
+    nickname: str | None = None
+    username: str | None = None
+    phone: str | None = None
+    gender: int | None = None
+    sound_name: str | None = None
+    channel_name: str | None = None
+    category_path: str | None = None
+    action: int
+    created_time: datetime
+
+
+class TerminalPlayLogOutSchema(BaseModel):
+    """运营端：终端用户播放日志"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    sound_id: int
+    audio_id: int | None = None
+    nickname: str | None = None
+    username: str | None = None
+    phone: str | None = None
+    gender: int | None = None
+    sound_name: str | None = None
+    channel_name: str | None = None
+    category_path: str | None = None
+    progress: int | None = None
+    duration: int | None = None
+    created_time: datetime
+
+
+class TerminalBrowseLogOutSchema(BaseModel):
+    """运营端：终端用户浏览日志"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    sound_id: int
+    nickname: str | None = None
+    username: str | None = None
+    phone: str | None = None
+    gender: int | None = None
+    sound_name: str | None = None
+    channel_name: str | None = None
+    category_path: str | None = None
+    created_time: datetime
+
+
+class TerminalShareLogOutSchema(BaseModel):
+    """运营端：终端用户分享日志"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    sound_id: int
+    nickname: str | None = None
+    username: str | None = None
+    phone: str | None = None
+    gender: int | None = None
+    sound_name: str | None = None
+    channel_name: str | None = None
+    category_path: str | None = None
+    share_type: str | None = None
+    created_time: datetime
+
+
+class TerminalLoginLogOutSchema(BaseModel):
+    """运营端：终端用户登录记录"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    username: str | None = None
+    nickname: str | None = None
+    session_id: str | None = None
+    login_type: str | None = None
+    ip_address: str | None = None
+    login_location: str | None = None
+    os_info: str | None = None
+    login_time: datetime
+    created_time: datetime

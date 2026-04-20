@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -32,6 +33,12 @@ TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
 TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
 TERMINAL_ADMIN_USER_DELETE = "/terminal/admin/user/delete"
 TERMINAL_ADMIN_USER_AVAILABLE = "/terminal/admin/user/available/setting"
+TERMINAL_ADMIN_USER_FAVORITE_LOGS = "/terminal/admin/user/{id}/favorite/logs"
+TERMINAL_ADMIN_USER_PLAY_LOGS = "/terminal/admin/user/{id}/play/logs"
+TERMINAL_ADMIN_USER_BROWSE_LOGS = "/terminal/admin/user/{id}/browse/logs"
+TERMINAL_ADMIN_USER_SHARE_LOGS = "/terminal/admin/user/{id}/share/logs"
+TERMINAL_ADMIN_USER_LOGIN_LOGS = "/terminal/admin/user/{id}/login/logs"
+ADMIN_LOGIN = "/system/auth/login"
 
 
 def _auth_headers(access_token: str) -> dict[str, str]:
@@ -51,6 +58,25 @@ def _login(test_client: TestClient, code: str) -> dict[str, str]:
     data = payload["data"]
     assert "access_token" in data and "refresh_token" in data
     return {"access_token": data["access_token"], "refresh_token": data["refresh_token"]}
+
+
+def _admin_login(test_client: TestClient) -> str:
+    r = test_client.post(ADMIN_LOGIN, data={"username": "admin", "password": "123456"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    _assert_success_envelope(body)
+    token = body["data"]["access_token"]
+    assert token
+    return token
+
+
+def _get_terminal_user_id(test_client: TestClient) -> int:
+    tokens = _login(test_client, f"pytest-admin-query-{uuid.uuid4()}")
+    r = test_client.get(TERMINAL_PROFILE_ME, headers=_auth_headers(tokens["access_token"]))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    _assert_success_envelope(body)
+    return int(body["data"]["id"])
 
 
 def test_terminal_wechat_login_success(test_client: TestClient) -> None:
@@ -147,6 +173,51 @@ def test_terminal_admin_user_delete_unauthorized(test_client: TestClient) -> Non
 def test_terminal_admin_user_available_unauthorized(test_client: TestClient) -> None:
     r = test_client.patch(TERMINAL_ADMIN_USER_AVAILABLE, json={"ids": [1], "status": "1"})
     assert r.status_code == 401
+
+
+@pytest.mark.parametrize(
+    "url_template",
+    [
+        TERMINAL_ADMIN_USER_FAVORITE_LOGS,
+        TERMINAL_ADMIN_USER_PLAY_LOGS,
+        TERMINAL_ADMIN_USER_BROWSE_LOGS,
+        TERMINAL_ADMIN_USER_SHARE_LOGS,
+        TERMINAL_ADMIN_USER_LOGIN_LOGS,
+    ],
+)
+def test_terminal_admin_user_log_apis_unauthorized(
+    test_client: TestClient, url_template: str
+) -> None:
+    r = test_client.get(url_template.format(id=1))
+    assert r.status_code == 401
+
+
+def test_terminal_admin_user_log_apis_query_success(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    terminal_user_id = _get_terminal_user_id(test_client)
+    headers = _auth_headers(admin_token)
+    urls = [
+        TERMINAL_ADMIN_USER_FAVORITE_LOGS,
+        TERMINAL_ADMIN_USER_PLAY_LOGS,
+        TERMINAL_ADMIN_USER_BROWSE_LOGS,
+        TERMINAL_ADMIN_USER_SHARE_LOGS,
+        TERMINAL_ADMIN_USER_LOGIN_LOGS,
+    ]
+
+    for url in urls:
+        r = test_client.get(
+            url.format(id=terminal_user_id),
+            headers=headers,
+            params={"page_no": 1, "page_size": 10},
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        _assert_success_envelope(body)
+        data = body["data"]
+        assert set(("items", "total", "page_no", "page_size", "has_next")).issubset(data.keys())
+        assert isinstance(data["items"], list)
+        assert data["page_no"] == 1
+        assert data["page_size"] == 10
 
 
 def test_terminal_phone_bind_not_implemented(test_client: TestClient) -> None:

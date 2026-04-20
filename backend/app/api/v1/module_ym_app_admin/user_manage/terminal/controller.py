@@ -13,9 +13,14 @@ from app.api.v1.module_system.auth.schema import (
     RefreshTokenPayloadSchema,
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
+    TerminalBrowseLogQueryParam,
+    TerminalFavoriteLogQueryParam,
+    TerminalLoginLogQueryParam,
+    TerminalPlayLogQueryParam,
     TerminalAuthSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
+    TerminalShareLogQueryParam,
     TerminalUserAdminOutSchema,
     TerminalUserAdminUpdateSchema,
     TerminalUserQueryParam,
@@ -24,6 +29,7 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
 from app.api.v1.module_ym_app_admin.user_manage.terminal.service import (
     TerminalLoginService,
     TerminalPhoneBindPlaceholder,
+    TerminalUserLogService,
     TerminalUserManageService,
     TerminalUserProfileService,
 )
@@ -192,6 +198,136 @@ async def terminal_user_admin_detail_controller(
     data = await TerminalUserManageService.get_terminal_user_detail_service(auth=auth, id=id)
     log.info("运营端查询终端用户详情成功 id=%s", id)
     return SuccessResponse(data=data, msg="查询成功")
+
+
+@TerminalAdminRouter.get(
+    "/user/{id}/favorite/logs",
+    summary="终端用户收藏记录（运营端）",
+    description="需权限 `module_terminal:user:detail`。",
+    response_model=ResponseSchema[PageResultSchema],
+)
+async def terminal_user_admin_favorite_log_list_controller(
+    id: Annotated[int, Path(description="终端用户主键 ID")],
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[TerminalFavoriteLogQueryParam, Depends()],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:detail"]))],
+) -> JSONResponse:
+    rows = await TerminalUserLogService.get_favorite_log_list_service(
+        auth=auth,
+        user_id=id,
+        search=search,
+        order_by=page.order_by,
+    )
+    result_dict = await PaginationService.paginate(
+        data_list=rows,
+        page_no=page.page_no,
+        page_size=page.page_size,
+    )
+    return SuccessResponse(data=result_dict, msg="查询成功")
+
+
+@TerminalAdminRouter.get(
+    "/user/{id}/play/logs",
+    summary="终端用户播放记录（运营端）",
+    description="需权限 `module_terminal:user:detail`。",
+    response_model=ResponseSchema[PageResultSchema],
+)
+async def terminal_user_admin_play_log_list_controller(
+    id: Annotated[int, Path(description="终端用户主键 ID")],
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[TerminalPlayLogQueryParam, Depends()],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:detail"]))],
+) -> JSONResponse:
+    rows = await TerminalUserLogService.get_play_log_list_service(
+        auth=auth,
+        user_id=id,
+        search=search,
+        order_by=page.order_by,
+    )
+    result_dict = await PaginationService.paginate(
+        data_list=rows,
+        page_no=page.page_no,
+        page_size=page.page_size,
+    )
+    return SuccessResponse(data=result_dict, msg="查询成功")
+
+
+@TerminalAdminRouter.get(
+    "/user/{id}/browse/logs",
+    summary="终端用户浏览记录（运营端）",
+    description="需权限 `module_terminal:user:detail`。",
+    response_model=ResponseSchema[PageResultSchema],
+)
+async def terminal_user_admin_browse_log_list_controller(
+    id: Annotated[int, Path(description="终端用户主键 ID")],
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[TerminalBrowseLogQueryParam, Depends()],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:detail"]))],
+) -> JSONResponse:
+    rows = await TerminalUserLogService.get_browse_log_list_service(
+        auth=auth,
+        user_id=id,
+        search=search,
+        order_by=page.order_by,
+    )
+    result_dict = await PaginationService.paginate(
+        data_list=rows,
+        page_no=page.page_no,
+        page_size=page.page_size,
+    )
+    return SuccessResponse(data=result_dict, msg="查询成功")
+
+
+@TerminalAdminRouter.get(
+    "/user/{id}/share/logs",
+    summary="终端用户分享记录（运营端）",
+    description="需权限 `module_terminal:user:detail`。",
+    response_model=ResponseSchema[PageResultSchema],
+)
+async def terminal_user_admin_share_log_list_controller(
+    id: Annotated[int, Path(description="终端用户主键 ID")],
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[TerminalShareLogQueryParam, Depends()],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:detail"]))],
+) -> JSONResponse:
+    rows = await TerminalUserLogService.get_share_log_list_service(
+        auth=auth,
+        user_id=id,
+        search=search,
+        order_by=page.order_by,
+    )
+    result_dict = await PaginationService.paginate(
+        data_list=rows,
+        page_no=page.page_no,
+        page_size=page.page_size,
+    )
+    return SuccessResponse(data=result_dict, msg="查询成功")
+
+
+@TerminalAdminRouter.get(
+    "/user/{id}/login/logs",
+    summary="终端用户登录记录（运营端）",
+    description="需权限 `module_terminal:user:detail`。",
+    response_model=ResponseSchema[PageResultSchema],
+)
+async def terminal_user_admin_login_log_list_controller(
+    id: Annotated[int, Path(description="终端用户主键 ID")],
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[TerminalLoginLogQueryParam, Depends()],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:detail"]))],
+) -> JSONResponse:
+    rows = await TerminalUserLogService.get_login_log_list_service(
+        auth=auth,
+        user_id=id,
+        search=search,
+        order_by=page.order_by,
+    )
+    result_dict = await PaginationService.paginate(
+        data_list=rows,
+        page_no=page.page_no,
+        page_size=page.page_size,
+    )
+    return SuccessResponse(data=result_dict, msg="查询成功")
 
 
 @TerminalAdminRouter.put(
