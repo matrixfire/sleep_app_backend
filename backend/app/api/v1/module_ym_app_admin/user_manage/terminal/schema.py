@@ -4,7 +4,7 @@ from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.module_terminal.model import TerminalUserModel
+from app.api.v1.module_ym_app_admin.user_manage.terminal.model import TerminalUserModel
 from app.common.enums import QueueEnum
 from app.core.validator import DateTimeStr
 

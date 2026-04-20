@@ -6,6 +6,7 @@
 - models.preference: 偏好设置
 - models.mix: 混音相关
 - models.favorite: 收藏相关
+- models.terminal: 终端用户
 
 此文件保留用于向后兼容，新代码请直接使用 models 子模块导入
 """
@@ -27,6 +28,7 @@ from .models import (
     UserFocusRecordModel,
     UserFocusRecordTagModel,
     UserMeditationRecordModel,
+    TerminalUserModel,
 )
 
 __all__ = [
@@ -45,4 +47,5 @@ __all__ = [
     "UserPreferenceModel",
     "UserMixModel",
     "UserMixItemModel",
+    "TerminalUserModel",
 ]

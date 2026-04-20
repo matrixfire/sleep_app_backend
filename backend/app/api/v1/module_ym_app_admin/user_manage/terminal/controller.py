@@ -12,7 +12,7 @@ from app.api.v1.module_system.auth.schema import (
     LogoutPayloadSchema,
     RefreshTokenPayloadSchema,
 )
-from app.api.v1.module_terminal.schema import (
+from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
@@ -21,7 +21,7 @@ from app.api.v1.module_terminal.schema import (
     TerminalUserQueryParam,
     WeChatLoginInSchema,
 )
-from app.api.v1.module_terminal.service import (
+from app.api.v1.module_ym_app_admin.user_manage.terminal.service import (
     TerminalLoginService,
     TerminalPhoneBindPlaceholder,
     TerminalUserManageService,

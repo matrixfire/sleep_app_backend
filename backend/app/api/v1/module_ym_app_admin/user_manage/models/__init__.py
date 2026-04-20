@@ -6,6 +6,7 @@
 - preference: 用户偏好设置
 - mix: 用户混音
 - favorite: 用户收藏
+- terminal: 终端用户
 """
 
 from .favorite import UserFavoriteModel
@@ -26,6 +27,7 @@ from .record import (
     UserNapRecordModel,
     UserSleepRecordModel,
 )
+from .terminal import TerminalUserModel
 
 __all__ = [
     # 日志
@@ -48,4 +50,6 @@ __all__ = [
     # 混音
     "UserMixModel",
     "UserMixItemModel",
+    # 终端用户
+    "TerminalUserModel",
 ]

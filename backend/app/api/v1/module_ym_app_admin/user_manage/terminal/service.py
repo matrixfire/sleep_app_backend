@@ -13,9 +13,9 @@ from app.api.v1.module_system.auth.schema import (
     LogoutPayloadSchema,
     RefreshTokenPayloadSchema,
 )
-from app.api.v1.module_terminal.crud import TerminalUserAdminCRUD, TerminalUserCRUD
-from app.api.v1.module_terminal.model import TerminalUserModel
-from app.api.v1.module_terminal.schema import (
+from app.api.v1.module_ym_app_admin.user_manage.terminal.crud import TerminalUserAdminCRUD, TerminalUserCRUD
+from app.api.v1.module_ym_app_admin.user_manage.terminal.model import TerminalUserModel
+from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
@@ -25,7 +25,7 @@ from app.api.v1.module_terminal.schema import (
     TerminalUserQueryParam,
 )
 from app.core.base_schema import BatchSetAvailable
-from app.api.v1.module_terminal.wechat_client import exchange_code_for_openid
+from app.api.v1.module_ym_app_admin.user_manage.terminal.wechat_client import exchange_code_for_openid
 from app.common.enums import RedisInitKeyConfig
 from app.config.setting import settings
 from app.core.exceptions import CustomException

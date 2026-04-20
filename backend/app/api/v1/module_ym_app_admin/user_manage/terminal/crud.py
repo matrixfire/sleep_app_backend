@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 
 from app.api.v1.module_system.auth.schema import AuthSchema
-from app.api.v1.module_terminal.model import TerminalUserModel
-from app.api.v1.module_terminal.schema import (
+from app.api.v1.module_ym_app_admin.user_manage.terminal.model import TerminalUserModel
+from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
     TerminalProfileUpdateSchema,
     TerminalUserAdminUpdateSchema,
