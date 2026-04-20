@@ -21,6 +21,10 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.log_crud import (
     UserPlayLogCRUD,
     UserShareLogCRUD,
 )
+from app.api.v1.module_ym_app_admin.user_manage.terminal.log_event_service import (
+    BEHAVIOR_LOGIN,
+    TerminalBehaviorLogEventService,
+)
 from app.api.v1.module_ym_app_admin.user_manage.terminal.model import TerminalUserModel
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
@@ -96,6 +100,23 @@ class TerminalLoginService:
         request.scope["terminal_session_id"] = session_id
 
         await cls._touch_last_login(db, user.id)
+        try:
+            await TerminalBehaviorLogEventService.set_behavior_log(
+                auth=auth,
+                behavior_type=BEHAVIOR_LOGIN,
+                specific_user=user,
+                resource_dict={
+                    "session_id": session_id,
+                    "login_type": "miniapp",
+                    "ip_address": request.client.host if request.client else None,
+                    "login_location": request.headers.get("x-login-location"),
+                    "os_info": request.headers.get("user-agent"),
+                    "login_time": datetime.now(),
+                },
+            )
+        except Exception as exc:
+            # 登录主链路优先，日志写入失败仅记录，不阻断登录成功返回
+            log.warning("终端用户登录日志写入失败 terminal_user_id=%s err=%s", user.id, exc)
 
         access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)

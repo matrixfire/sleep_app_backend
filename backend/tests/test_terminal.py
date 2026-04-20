@@ -17,9 +17,18 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+from types import SimpleNamespace
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
+
+from app.api.v1.module_ym_app_admin.user_manage.terminal.log_event_service import (
+    BEHAVIOR_LOGIN,
+    TerminalBehaviorLogEventService,
+)
+from app.core.exceptions import CustomException
 
 
 TERMINAL_LOGIN = "/terminal/auth/wechat/login"
@@ -32,6 +41,8 @@ TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
 TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
 TERMINAL_ADMIN_USER_DELETE = "/terminal/admin/user/delete"
 TERMINAL_ADMIN_USER_AVAILABLE = "/terminal/admin/user/available/setting"
+TERMINAL_ADMIN_USER_LOGIN_LOGS = "/terminal/admin/user/{id}/login/logs"
+ADMIN_LOGIN = "/system/auth/login"
 
 
 def _auth_headers(access_token: str) -> dict[str, str]:
@@ -51,6 +62,16 @@ def _login(test_client: TestClient, code: str) -> dict[str, str]:
     data = payload["data"]
     assert "access_token" in data and "refresh_token" in data
     return {"access_token": data["access_token"], "refresh_token": data["refresh_token"]}
+
+
+def _admin_login(test_client: TestClient) -> str:
+    r = test_client.post(ADMIN_LOGIN, data={"username": "admin", "password": "123456"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    _assert_success_envelope(body)
+    token = body["data"]["access_token"]
+    assert token
+    return token
 
 
 def test_terminal_wechat_login_success(test_client: TestClient) -> None:
@@ -157,3 +178,56 @@ def test_terminal_phone_bind_not_implemented(test_client: TestClient) -> None:
     body = r.json()
     assert body.get("success") is False
     assert "尚未开放" in (body.get("msg") or "")
+
+
+def test_behavior_payload_filters_unknown_fields() -> None:
+    fake_user = SimpleNamespace(id=7, openid="mock_openid_123456", nickname="tester")
+    payload = TerminalBehaviorLogEventService.build_behavior_payload(
+        behavior_type=BEHAVIOR_LOGIN,
+        specific_user=fake_user,
+        resource_dict={
+            "session_id": "sess_x",
+            "login_type": "miniapp",
+            "login_time": datetime(2026, 4, 20, 12, 0, 0),
+            "unknown_key": "should_be_filtered",
+        },
+    )
+
+    assert payload["user_id"] == 7
+    assert payload["session_id"] == "sess_x"
+    assert payload["login_type"] == "miniapp"
+    assert payload["login_time"] == datetime(2026, 4, 20, 12, 0, 0)
+    assert "unknown_key" not in payload
+
+
+def test_behavior_payload_requires_required_fields() -> None:
+    fake_user = SimpleNamespace(id=8, openid="mock_openid_654321", nickname="tester2")
+    with pytest.raises(CustomException):
+        TerminalBehaviorLogEventService.build_behavior_payload(
+            behavior_type=BEHAVIOR_LOGIN,
+            specific_user=fake_user,
+            resource_dict={"session_id": "sess_y", "login_time": ""},
+        )
+
+
+def test_terminal_login_writes_login_log_record(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    tokens = _login(test_client, f"pytest-login-log-{uuid.uuid4()}")
+    profile = test_client.get(TERMINAL_PROFILE_ME, headers=_auth_headers(tokens["access_token"]))
+    assert profile.status_code == 200, profile.text
+    profile_body = profile.json()
+    _assert_success_envelope(profile_body)
+    terminal_user_id = profile_body["data"]["id"]
+
+    r = test_client.get(
+        TERMINAL_ADMIN_USER_LOGIN_LOGS.format(id=terminal_user_id),
+        headers=_auth_headers(admin_token),
+        params={"page_no": 1, "page_size": 10, "login_type": "miniapp"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    _assert_success_envelope(body)
+    page = body["data"]
+    assert page["total"] >= 1
+    assert len(page["items"]) >= 1
+    assert any(item.get("login_type") == "miniapp" for item in page["items"])
