@@ -17,7 +17,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 import uuid
 
@@ -27,6 +28,9 @@ from fastapi.testclient import TestClient
 from app.api.v1.module_ym_app_admin.user_manage.terminal.log_event_service import (
     BEHAVIOR_LOGIN,
     TerminalBehaviorLogEventService,
+)
+from app.api.v1.module_ym_app_admin.platform_settings.daily_recommend.service import (
+    DailyRecommendService,
 )
 from app.core.exceptions import CustomException
 
@@ -50,6 +54,7 @@ TERMINAL_BEHAVIOR_FAVORITE = "/terminal/behavior/favorite"
 TERMINAL_BEHAVIOR_PLAY = "/terminal/behavior/play"
 TERMINAL_BEHAVIOR_BROWSE = "/terminal/behavior/browse"
 TERMINAL_BEHAVIOR_SHARE = "/terminal/behavior/share"
+TERMINAL_DAILY_RECOMMEND_TODAY = "/terminal/daily-recommend/today"
 ADMIN_LOGIN = "/system/auth/login"
 
 
@@ -416,3 +421,63 @@ def test_terminal_trigger_favorite_invalid_action_returns_422(test_client: TestC
         json={"sound_id": 100, "action": 3},
     )
     assert r_trigger.status_code == 422
+
+
+def test_terminal_daily_recommend_unauthorized(test_client: TestClient) -> None:
+    r = test_client.get(TERMINAL_DAILY_RECOMMEND_TODAY)
+    assert r.status_code == 401
+
+
+def test_terminal_daily_recommend_authorized_returns_shape(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-daily-{uuid.uuid4()}")
+    r = test_client.get(
+        TERMINAL_DAILY_RECOMMEND_TODAY,
+        headers=_auth_headers(tokens["access_token"]),
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    _assert_success_envelope(body)
+    data = body["data"]
+    for key in ("title", "content", "image", "author", "source", "is_dummy", "effect_date"):
+        assert key in data
+    assert data["source"] in {"db", "dummy"}
+
+
+@pytest.mark.anyio
+async def test_daily_recommend_service_fallback_returns_dummy() -> None:
+    class _FakeScalarResult:
+        @staticmethod
+        def all() -> list:
+            return []
+
+    class _FakeResult:
+        @staticmethod
+        def scalars() -> _FakeScalarResult:
+            return _FakeScalarResult()
+
+    class _FakeSession:
+        @staticmethod
+        async def execute(_stmt) -> _FakeResult:
+            return _FakeResult()
+
+    data = await DailyRecommendService.get_today_recommend_service(
+        db=_FakeSession(),  # type: ignore[arg-type]
+        today=date(2026, 4, 21),
+    )
+    assert data.is_dummy is True
+    assert data.source == "dummy"
+    assert data.title
+
+
+def test_terminal_controller_auth_boundary_guardrails() -> None:
+    root = Path(__file__).resolve().parents[1]
+    client_file = root / "app/api/v1/module_ym_app_admin/user_manage/terminal/client_controller.py"
+    admin_file = root / "app/api/v1/module_ym_app_admin/user_manage/terminal/admin_controller.py"
+
+    client_text = client_file.read_text(encoding="utf-8")
+    admin_text = admin_file.read_text(encoding="utf-8")
+
+    assert "AuthPermission(" not in client_text
+    assert "get_current_terminal_user" in client_text
+    assert "AuthPermission(" in admin_text
+    assert "get_current_terminal_user" not in admin_text

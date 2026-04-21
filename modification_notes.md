@@ -24,3 +24,21 @@
   * 新增四类触发入参 schema 与 `TerminalUserLogTriggerService`，按终端登录态写入行为日志。
   * 新增四个终端触发接口：`/terminal/behavior/favorite|play|browse|share` 并接入鉴权。
   * 补充 5 条测试（4 条触发+查询，1 条收藏 action 非法校验），`tests/test_terminal.py` 共 19 项通过。
+
+**[2026-04-21 16:38:00]**
+* Goal: 完成 `daily_recommend` 终端读取接口，实现数据库优先、无数据时 dummy 回退，并接入终端鉴权路由链路。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/platform_settings/daily_recommend/schema.py`, `backend/app/api/v1/module_ym_app_admin/platform_settings/daily_recommend/service.py`, `backend/app/api/v1/module_ym_app_admin/platform_settings/daily_recommend/controller.py`, `backend/app/api/v1/module_ym_app_admin/platform_settings/daily_recommend/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/__init__.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增 `GET /terminal/daily-recommend/today` 终端接口，使用 `get_current_terminal_user` + `db_getter`，返回统一 `ResponseSchema`。
+  * 在 service 中实现生效日期与状态筛选、随机挑选库内记录；无记录时从内置 dummy 名言池随机回退并标记 `is_dummy=true`。
+  * 将 `daily_recommend` 子路由接入 `terminal_router`，确保随现有终端路由注册链路加载。
+  * 新增 3 条测试覆盖：未鉴权 401、已鉴权 200 返回字段、fallback 逻辑返回 dummy；`tests/test_terminal.py` 共 22 项通过。
+
+**[2026-04-21 17:05:00]**
+* Goal: 按最小改动原则完成 `module_ym_app_admin` 边界拆分，隔离终端与运营路由实现并增加防串用护栏。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/client_controller.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/admin_controller.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/controller.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/__init__.py`, `backend/app/api/v1/module_ym_app_admin/platform_settings/__init__.py`, `backend/app/api/v1/module_ym_app_admin/__init__.py`, `backend/app/api/v1/module_ym_app_admin/ROUTING_BOUNDARY.md`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 将原 `terminal/controller.py` 的终端侧与运营侧接口实现拆分到 `client_controller.py` 和 `admin_controller.py`，保留原路径与鉴权语义不变。
+  * 将 `terminal/controller.py` 精简为兼容导出层，并调整 `terminal/__init__.py` 从新控制器文件聚合路由。
+  * 新增 `platform_settings` 与 `module_ym_app_admin` 聚合导出，减少深层 import 耦合。
+  * 新增 `ROUTING_BOUNDARY.md` 与结构约束测试，防止未来再次混用 `get_current_terminal_user` 与 `AuthPermission`；`tests/test_terminal.py` 共 23 项通过。
