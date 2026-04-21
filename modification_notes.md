@@ -6,3 +6,21 @@
   * 微信首登创建用户时写入 `register_source=miniprogram`；登录后在 Redis 登记会话供 `is_online` 与 `online_status` 筛选。
   * 列表/详情批量补充最近登录 `os_info`（`user_login_log` 按用户 max(id)）；响应扩展 `TerminalUserAdminOutSchema` 字段。
   * `base_crud` 支持 `not in` 条件；新增 `POST /terminal/admin/user/{id}/password/reset` 返回 HTTP 501 说明。
+
+**[2026-04-21 15:29:51]**
+* Goal: 实现用户详情原型聚合接口，返回基础信息、主页偏好与功能使用设置，并修复详情链路相关结构问题。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/controller.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/crud.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/login_log_query.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 修复 `user/update/{id}` 与 `user/{id}/password/reset` 的控制器结构，恢复更新接口正常返回。
+  * 新增详情聚合 schema（`basic_info`/`homepage_preference`/`function_usage`）并将详情接口响应切换到新模型。
+  * 新增 `UserPreferenceCRUD`，在详情服务中聚合 `terminal_user + user_preference + user_login_log + Redis 在线态`。
+  * 增加详情聚合测试用例，`tests/test_terminal.py` 全部 14 项通过。
+
+**[2026-04-21 16:04:01]**
+* Goal: 补齐终端四类行为日志触发写入（收藏/播放/浏览/分享），并提供触发接口与回归测试。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/log_event_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/controller.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/__init__.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 扩展统一行为写入服务，新增 `favorite/play/browse/share` 四类行为常量、字段白名单、必填校验与对应入库分支。
+  * 新增四类触发入参 schema 与 `TerminalUserLogTriggerService`，按终端登录态写入行为日志。
+  * 新增四个终端触发接口：`/terminal/behavior/favorite|play|browse|share` 并接入鉴权。
+  * 补充 5 条测试（4 条触发+查询，1 条收藏 action 非法校验），`tests/test_terminal.py` 共 19 项通过。

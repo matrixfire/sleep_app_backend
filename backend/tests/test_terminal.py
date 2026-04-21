@@ -42,6 +42,14 @@ TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
 TERMINAL_ADMIN_USER_DELETE = "/terminal/admin/user/delete"
 TERMINAL_ADMIN_USER_AVAILABLE = "/terminal/admin/user/available/setting"
 TERMINAL_ADMIN_USER_LOGIN_LOGS = "/terminal/admin/user/{id}/login/logs"
+TERMINAL_ADMIN_USER_FAVORITE_LOGS = "/terminal/admin/user/{id}/favorite/logs"
+TERMINAL_ADMIN_USER_PLAY_LOGS = "/terminal/admin/user/{id}/play/logs"
+TERMINAL_ADMIN_USER_BROWSE_LOGS = "/terminal/admin/user/{id}/browse/logs"
+TERMINAL_ADMIN_USER_SHARE_LOGS = "/terminal/admin/user/{id}/share/logs"
+TERMINAL_BEHAVIOR_FAVORITE = "/terminal/behavior/favorite"
+TERMINAL_BEHAVIOR_PLAY = "/terminal/behavior/play"
+TERMINAL_BEHAVIOR_BROWSE = "/terminal/behavior/browse"
+TERMINAL_BEHAVIOR_SHARE = "/terminal/behavior/share"
 ADMIN_LOGIN = "/system/auth/login"
 
 
@@ -72,6 +80,16 @@ def _admin_login(test_client: TestClient) -> str:
     token = body["data"]["access_token"]
     assert token
     return token
+
+
+def _login_and_get_terminal_user_id(test_client: TestClient) -> tuple[str, int]:
+    tokens = _login(test_client, f"pytest-behavior-{uuid.uuid4()}")
+    access = tokens["access_token"]
+    profile = test_client.get(TERMINAL_PROFILE_ME, headers=_auth_headers(access))
+    assert profile.status_code == 200, profile.text
+    body = profile.json()
+    _assert_success_envelope(body)
+    return access, body["data"]["id"]
 
 
 def test_terminal_wechat_login_success(test_client: TestClient) -> None:
@@ -231,3 +249,170 @@ def test_terminal_login_writes_login_log_record(test_client: TestClient) -> None
     assert page["total"] >= 1
     assert len(page["items"]) >= 1
     assert any(item.get("login_type") == "miniapp" for item in page["items"])
+
+
+def test_terminal_admin_user_detail_aggregate_shape(test_client: TestClient) -> None:
+    """用户详情聚合结构：返回基础信息、主页偏好、功能使用三大区块。"""
+    admin_token = _admin_login(test_client)
+    tokens = _login(test_client, f"pytest-detail-{uuid.uuid4()}")
+    profile = test_client.get(TERMINAL_PROFILE_ME, headers=_auth_headers(tokens["access_token"]))
+    assert profile.status_code == 200, profile.text
+    profile_body = profile.json()
+    _assert_success_envelope(profile_body)
+    terminal_user_id = profile_body["data"]["id"]
+
+    r = test_client.get(
+        f"{TERMINAL_ADMIN_USER_DETAIL}/{terminal_user_id}",
+        headers=_auth_headers(admin_token),
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    _assert_success_envelope(body)
+    data = body["data"]
+
+    assert "basic_info" in data
+    assert "homepage_preference" in data
+    assert "function_usage" in data
+
+    basic = data["basic_info"]
+    assert basic["id"] == terminal_user_id
+    assert "member_account" in basic
+    assert "register_source" in basic
+    assert "register_location" in basic
+    assert "last_login_location" in basic
+    assert "is_online" in basic
+
+    homepage = data["homepage_preference"]
+    for key in (
+        "home_background_image",
+        "selected_sound_id",
+        "sleep_enabled",
+        "nap_enabled",
+        "focus_enabled",
+        "breath_enabled",
+        "meditation_enabled",
+        "mix_play_enabled",
+    ):
+        assert key in homepage
+
+    usage = data["function_usage"]
+    for section in ("sleep", "nap", "focus", "breath"):
+        assert section in usage
+
+
+def test_terminal_trigger_favorite_log_and_query(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    access_token, terminal_user_id = _login_and_get_terminal_user_id(test_client)
+
+    sound_id = int(uuid.uuid4().int % 1_000_000) + 1
+    r_trigger = test_client.post(
+        TERMINAL_BEHAVIOR_FAVORITE,
+        headers=_auth_headers(access_token),
+        json={"sound_id": sound_id, "action": 1},
+    )
+    assert r_trigger.status_code == 200, r_trigger.text
+    trigger_body = r_trigger.json()
+    _assert_success_envelope(trigger_body)
+    assert trigger_body["data"].get("log_id")
+
+    r_query = test_client.get(
+        TERMINAL_ADMIN_USER_FAVORITE_LOGS.format(id=terminal_user_id),
+        headers=_auth_headers(admin_token),
+        params={"page_no": 1, "page_size": 10, "action": 1},
+    )
+    assert r_query.status_code == 200, r_query.text
+    query_body = r_query.json()
+    _assert_success_envelope(query_body)
+    assert query_body["data"]["total"] >= 1
+    assert any(item.get("action") == 1 for item in query_body["data"]["items"])
+
+
+def test_terminal_trigger_play_log_and_query(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    access_token, terminal_user_id = _login_and_get_terminal_user_id(test_client)
+
+    sound_id = int(uuid.uuid4().int % 1_000_000) + 1
+    r_trigger = test_client.post(
+        TERMINAL_BEHAVIOR_PLAY,
+        headers=_auth_headers(access_token),
+        json={"sound_id": sound_id, "progress": 15, "duration": 120},
+    )
+    assert r_trigger.status_code == 200, r_trigger.text
+    trigger_body = r_trigger.json()
+    _assert_success_envelope(trigger_body)
+    assert trigger_body["data"].get("log_id")
+
+    r_query = test_client.get(
+        TERMINAL_ADMIN_USER_PLAY_LOGS.format(id=terminal_user_id),
+        headers=_auth_headers(admin_token),
+        params={"page_no": 1, "page_size": 10},
+    )
+    assert r_query.status_code == 200, r_query.text
+    query_body = r_query.json()
+    _assert_success_envelope(query_body)
+    assert query_body["data"]["total"] >= 1
+    assert any((item.get("duration") or 0) >= 120 for item in query_body["data"]["items"])
+
+
+def test_terminal_trigger_browse_log_and_query(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    access_token, terminal_user_id = _login_and_get_terminal_user_id(test_client)
+
+    sound_id = int(uuid.uuid4().int % 1_000_000) + 1
+    r_trigger = test_client.post(
+        TERMINAL_BEHAVIOR_BROWSE,
+        headers=_auth_headers(access_token),
+        json={"sound_id": sound_id},
+    )
+    assert r_trigger.status_code == 200, r_trigger.text
+    trigger_body = r_trigger.json()
+    _assert_success_envelope(trigger_body)
+    assert trigger_body["data"].get("log_id")
+
+    r_query = test_client.get(
+        TERMINAL_ADMIN_USER_BROWSE_LOGS.format(id=terminal_user_id),
+        headers=_auth_headers(admin_token),
+        params={"page_no": 1, "page_size": 10},
+    )
+    assert r_query.status_code == 200, r_query.text
+    query_body = r_query.json()
+    _assert_success_envelope(query_body)
+    assert query_body["data"]["total"] >= 1
+    assert any(item.get("sound_id") == sound_id for item in query_body["data"]["items"])
+
+
+def test_terminal_trigger_share_log_and_query_without_share_type(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    access_token, terminal_user_id = _login_and_get_terminal_user_id(test_client)
+
+    sound_id = int(uuid.uuid4().int % 1_000_000) + 1
+    r_trigger = test_client.post(
+        TERMINAL_BEHAVIOR_SHARE,
+        headers=_auth_headers(access_token),
+        json={"sound_id": sound_id},
+    )
+    assert r_trigger.status_code == 200, r_trigger.text
+    trigger_body = r_trigger.json()
+    _assert_success_envelope(trigger_body)
+    assert trigger_body["data"].get("log_id")
+
+    r_query = test_client.get(
+        TERMINAL_ADMIN_USER_SHARE_LOGS.format(id=terminal_user_id),
+        headers=_auth_headers(admin_token),
+        params={"page_no": 1, "page_size": 10},
+    )
+    assert r_query.status_code == 200, r_query.text
+    query_body = r_query.json()
+    _assert_success_envelope(query_body)
+    assert query_body["data"]["total"] >= 1
+    assert any(item.get("sound_id") == sound_id for item in query_body["data"]["items"])
+
+
+def test_terminal_trigger_favorite_invalid_action_returns_422(test_client: TestClient) -> None:
+    access_token, _terminal_user_id = _login_and_get_terminal_user_id(test_client)
+    r_trigger = test_client.post(
+        TERMINAL_BEHAVIOR_FAVORITE,
+        headers=_auth_headers(access_token),
+        json={"sound_id": 100, "action": 3},
+    )
+    assert r_trigger.status_code == 422

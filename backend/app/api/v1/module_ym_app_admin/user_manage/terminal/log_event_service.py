@@ -5,13 +5,29 @@ from datetime import datetime
 from typing import Any, Callable
 
 from app.api.v1.module_system.auth.schema import AuthSchema
-from app.api.v1.module_ym_app_admin.user_manage.terminal.log_crud import UserLoginLogCRUD
+from app.api.v1.module_ym_app_admin.user_manage.terminal.log_crud import (
+    UserBrowseLogCRUD,
+    UserFavoriteLogCRUD,
+    UserLoginLogCRUD,
+    UserPlayLogCRUD,
+    UserShareLogCRUD,
+)
 from app.api.v1.module_ym_app_admin.user_manage.terminal.model import TerminalUserModel
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import TerminalAuthSchema
 from app.core.exceptions import CustomException
 
+BEHAVIOR_FAVORITE = "favorite"
+BEHAVIOR_PLAY = "play"
+BEHAVIOR_BROWSE = "browse"
+BEHAVIOR_SHARE = "share"
 BEHAVIOR_LOGIN = "login"
-SUPPORTED_BEHAVIORS = (BEHAVIOR_LOGIN,)
+SUPPORTED_BEHAVIORS = (
+    BEHAVIOR_FAVORITE,
+    BEHAVIOR_PLAY,
+    BEHAVIOR_BROWSE,
+    BEHAVIOR_SHARE,
+    BEHAVIOR_LOGIN,
+)
 
 
 @dataclass(frozen=True)
@@ -24,7 +40,95 @@ class _BehaviorSpec:
 class TerminalBehaviorLogEventService:
     """统一行为记录写入服务（先落地 login，可平移到 browse/play/favorite/share）。"""
 
+    @staticmethod
+    def _gender_to_int(user: TerminalUserModel) -> int | None:
+        try:
+            return int(user.gender) if user.gender is not None else None
+        except (TypeError, ValueError):
+            return None
+
     _behavior_specs: dict[str, _BehaviorSpec] = {
+        BEHAVIOR_FAVORITE: _BehaviorSpec(
+            allowed_fields={
+                "username",
+                "nickname",
+                "phone",
+                "gender",
+                "sound_id",
+                "sound_name",
+                "channel_name",
+                "category_path",
+                "action",
+            },
+            required_fields={"sound_id", "action"},
+            defaults_factory=lambda user: {
+                "username": user.openid[:12] if user.openid else None,
+                "nickname": user.nickname,
+                "phone": user.phone,
+                "gender": TerminalBehaviorLogEventService._gender_to_int(user),
+            },
+        ),
+        BEHAVIOR_PLAY: _BehaviorSpec(
+            allowed_fields={
+                "username",
+                "nickname",
+                "phone",
+                "gender",
+                "sound_id",
+                "sound_name",
+                "channel_name",
+                "category_path",
+                "audio_id",
+                "progress",
+                "duration",
+            },
+            required_fields={"sound_id"},
+            defaults_factory=lambda user: {
+                "username": user.openid[:12] if user.openid else None,
+                "nickname": user.nickname,
+                "phone": user.phone,
+                "gender": TerminalBehaviorLogEventService._gender_to_int(user),
+            },
+        ),
+        BEHAVIOR_BROWSE: _BehaviorSpec(
+            allowed_fields={
+                "username",
+                "nickname",
+                "phone",
+                "gender",
+                "sound_id",
+                "sound_name",
+                "channel_name",
+                "category_path",
+            },
+            required_fields={"sound_id"},
+            defaults_factory=lambda user: {
+                "username": user.openid[:12] if user.openid else None,
+                "nickname": user.nickname,
+                "phone": user.phone,
+                "gender": TerminalBehaviorLogEventService._gender_to_int(user),
+            },
+        ),
+        BEHAVIOR_SHARE: _BehaviorSpec(
+            allowed_fields={
+                "username",
+                "nickname",
+                "phone",
+                "gender",
+                "sound_id",
+                "sound_name",
+                "channel_name",
+                "category_path",
+                "share_type",
+            },
+            required_fields={"sound_id"},
+            defaults_factory=lambda user: {
+                "username": user.openid[:12] if user.openid else None,
+                "nickname": user.nickname,
+                "phone": user.phone,
+                "gender": TerminalBehaviorLogEventService._gender_to_int(user),
+            },
+        ),
         BEHAVIOR_LOGIN: _BehaviorSpec(
             allowed_fields={
                 "username",
@@ -93,9 +197,25 @@ class TerminalBehaviorLogEventService:
             specific_user=specific_user,
             resource_dict=resource_dict,
         )
+        write_auth = AuthSchema(db=auth.db, user=None, check_data_scope=False)
+
+        if behavior_type == BEHAVIOR_FAVORITE:
+            row = await UserFavoriteLogCRUD(write_auth).create(payload)
+            return int(row.id)
+
+        if behavior_type == BEHAVIOR_PLAY:
+            row = await UserPlayLogCRUD(write_auth).create(payload)
+            return int(row.id)
+
+        if behavior_type == BEHAVIOR_BROWSE:
+            row = await UserBrowseLogCRUD(write_auth).create(payload)
+            return int(row.id)
+
+        if behavior_type == BEHAVIOR_SHARE:
+            row = await UserShareLogCRUD(write_auth).create(payload)
+            return int(row.id)
 
         if behavior_type == BEHAVIOR_LOGIN:
-            write_auth = AuthSchema(db=auth.db, user=None, check_data_scope=False)
             row = await UserLoginLogCRUD(write_auth).create(payload)
             return int(row.id)
 

@@ -14,14 +14,19 @@ from app.api.v1.module_system.auth.schema import (
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalBrowseLogQueryParam,
+    TerminalBrowseLogTriggerSchema,
     TerminalFavoriteLogQueryParam,
+    TerminalFavoriteLogTriggerSchema,
     TerminalLoginLogQueryParam,
     TerminalPlayLogQueryParam,
+    TerminalPlayLogTriggerSchema,
     TerminalAuthSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
     TerminalShareLogQueryParam,
+    TerminalShareLogTriggerSchema,
     TerminalUserAdminOutSchema,
+    TerminalUserDetailOutSchema,
     TerminalUserAdminUpdateSchema,
     TerminalUserQueryParam,
     WeChatLoginInSchema,
@@ -30,6 +35,7 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.service import (
     TerminalLoginService,
     TerminalPhoneBindPlaceholder,
     TerminalUserLogService,
+    TerminalUserLogTriggerService,
     TerminalUserManageService,
     TerminalUserProfileService,
 )
@@ -46,6 +52,8 @@ from starlette import status as http_status
 TerminalAuthRouter = APIRouter(prefix="/auth", tags=["终端-认证"])
 
 TerminalProfileRouter = APIRouter(prefix="/profile", tags=["终端-用户资料"])
+
+TerminalBehaviorRouter = APIRouter(prefix="/behavior", tags=["终端-行为上报"])
 
 TerminalFileRouter = APIRouter(prefix="/file", tags=["终端-文件"])
 
@@ -162,6 +170,58 @@ async def terminal_profile_me_patch_controller(
     return SuccessResponse(data=data, msg="更新成功")
 
 
+@TerminalBehaviorRouter.post(
+    "/favorite",
+    summary="终端用户收藏行为上报",
+    response_model=ResponseSchema[dict],
+)
+async def terminal_behavior_favorite_trigger_controller(
+    body: TerminalFavoriteLogTriggerSchema,
+    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
+) -> JSONResponse:
+    row_id = await TerminalUserLogTriggerService.set_favorite_log_service(auth=auth, data=body)
+    return SuccessResponse(data={"log_id": row_id}, msg="上报成功")
+
+
+@TerminalBehaviorRouter.post(
+    "/play",
+    summary="终端用户播放行为上报",
+    response_model=ResponseSchema[dict],
+)
+async def terminal_behavior_play_trigger_controller(
+    body: TerminalPlayLogTriggerSchema,
+    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
+) -> JSONResponse:
+    row_id = await TerminalUserLogTriggerService.set_play_log_service(auth=auth, data=body)
+    return SuccessResponse(data={"log_id": row_id}, msg="上报成功")
+
+
+@TerminalBehaviorRouter.post(
+    "/browse",
+    summary="终端用户浏览行为上报",
+    response_model=ResponseSchema[dict],
+)
+async def terminal_behavior_browse_trigger_controller(
+    body: TerminalBrowseLogTriggerSchema,
+    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
+) -> JSONResponse:
+    row_id = await TerminalUserLogTriggerService.set_browse_log_service(auth=auth, data=body)
+    return SuccessResponse(data={"log_id": row_id}, msg="上报成功")
+
+
+@TerminalBehaviorRouter.post(
+    "/share",
+    summary="终端用户分享行为上报",
+    response_model=ResponseSchema[dict],
+)
+async def terminal_behavior_share_trigger_controller(
+    body: TerminalShareLogTriggerSchema,
+    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
+) -> JSONResponse:
+    row_id = await TerminalUserLogTriggerService.set_share_log_service(auth=auth, data=body)
+    return SuccessResponse(data={"log_id": row_id}, msg="上报成功")
+
+
 @TerminalAdminRouter.get(
     "/user/list",
     summary="终端用户分页列表（运营端）",
@@ -193,7 +253,7 @@ async def terminal_user_admin_list_controller(
     "/user/detail/{id}",
     summary="终端用户详情（运营端）",
     description="需权限 `module_terminal:user:detail`。",
-    response_model=ResponseSchema[TerminalUserAdminOutSchema],
+    response_model=ResponseSchema[TerminalUserDetailOutSchema],
 )
 async def terminal_user_admin_detail_controller(
     id: Annotated[int, Path(description="终端用户主键 ID")],
@@ -352,6 +412,8 @@ async def terminal_user_admin_update_controller(
     result = await TerminalUserManageService.update_terminal_user_service(
         auth=auth, redis=redis, id=id, data=data
     )
+    log.info("运营端修改终端用户成功 id=%s", id)
+    return SuccessResponse(data=result, msg="修改成功")
 
 
 @TerminalAdminRouter.post(
@@ -369,8 +431,6 @@ async def terminal_user_admin_password_reset_placeholder_controller(
         code=501,
         status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
     )
-    log.info("运营端修改终端用户成功 id=%s", id)
-    return SuccessResponse(data=result, msg="修改成功")
 
 
 @TerminalAdminRouter.delete(

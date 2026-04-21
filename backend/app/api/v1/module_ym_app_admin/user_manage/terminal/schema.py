@@ -125,6 +125,155 @@ class TerminalUserAdminOutSchema(BaseModel):
     updated_time: datetime = Field(..., description="更新时间")
 
 
+class TerminalUserDetailBasicInfoSchema(BaseModel):
+    """用户详情页：基础信息区块。"""
+
+    id: int = Field(..., description="用户主键 ID")
+    member_account: str = Field(default="", description="会员账号展示值")
+    nickname: str | None = Field(default=None, description="昵称")
+    gender: str | None = Field(default=None, description="性别原始值 0/1/2")
+    gender_text: str | None = Field(default=None, description="性别文案")
+    phone: str | None = Field(default=None, description="手机号")
+    register_source: str | None = Field(default=None, description="注册来源原始值")
+    register_source_text: str | None = Field(default=None, description="注册来源文案")
+    birthday: date | None = Field(default=None, description="生日")
+    register_time: datetime = Field(..., description="注册时间")
+    last_login_time: datetime | None = Field(default=None, description="最后登录时间")
+    last_login_location: str | None = Field(default=None, description="最后登录地址")
+    register_location: str | None = Field(default=None, description="注册地（当前无数据源时为 null）")
+    status: str = Field(default="0", description="状态原始值 0启用 1停用")
+    status_text: str = Field(default="启用", description="状态文案")
+    avatar_url: str | None = Field(default=None, description="头像地址")
+    os_info: str | None = Field(default=None, description="最近登录设备/系统信息")
+    is_online: bool = Field(default=False, description="是否在线")
+
+
+class TerminalUserDetailHomepagePreferenceSchema(BaseModel):
+    """用户详情页：主页偏好设置区块。"""
+
+    home_background_image: str | None = Field(
+        default=None, description="主页背景图（当前暂无专属字段，默认 null）"
+    )
+    selected_sound_id: int | None = Field(default=None, description="首页选中声音 ID")
+    selected_sound_name: str | None = Field(
+        default=None, description="首页选中声音名称（当前暂无名称映射，默认 null）"
+    )
+    sleep_enabled: bool = Field(default=False, description="睡眠模块开关")
+    nap_enabled: bool = Field(default=False, description="小憩模块开关")
+    focus_enabled: bool = Field(default=False, description="专注模块开关")
+    breath_enabled: bool = Field(default=False, description="呼吸模块开关")
+    meditation_enabled: bool = Field(default=False, description="冥想模块开关")
+    mix_play_enabled: bool = Field(default=False, description="与其它音乐同时播放")
+
+
+class TerminalUserDetailSleepUsageSchema(BaseModel):
+    """用户详情页：睡眠功能使用设置。"""
+
+    alarm_enabled: bool = Field(default=False, description="闹铃是否开启（由闹铃资源是否存在推断）")
+    alarm_url: str | None = Field(default=None, description="闹铃音频")
+    vibration_enabled: bool = Field(default=False, description="震动开关")
+    volume: int | None = Field(default=None, description="音量")
+    wake_url: str | None = Field(default=None, description="唤醒曲")
+    auto_play: bool = Field(default=False, description="自动播放")
+
+
+class TerminalUserDetailNapUsageSchema(BaseModel):
+    """用户详情页：小憩功能使用设置。"""
+
+    alarm_enabled: bool = Field(default=False, description="闹铃是否开启（由闹铃资源是否存在推断）")
+    alarm_url: str | None = Field(default=None, description="闹铃音频")
+    vibration_enabled: bool = Field(default=False, description="震动开关")
+    volume: int | None = Field(default=None, description="音量")
+    sound_url: str | None = Field(default=None, description="小憩声音")
+    auto_play: bool = Field(default=False, description="自动播放")
+
+
+class TerminalUserDetailFocusUsageSchema(BaseModel):
+    """用户详情页：专注功能使用设置。"""
+
+    duration_minutes: int | None = Field(default=None, description="时长（分钟）")
+    tag_ids: str | None = Field(default=None, description="标签 ID 列表，逗号分隔")
+    mode: str | None = Field(default=None, description="模式")
+    short_rest_minutes: int | None = Field(default=None, description="短休息（分钟）")
+    long_rest_minutes: int | None = Field(default=None, description="长休息（分钟）")
+    music_url: str | None = Field(default=None, description="专注音乐")
+
+
+class TerminalUserDetailBreathUsageSchema(BaseModel):
+    """用户详情页：呼吸功能使用设置。"""
+
+    duration_minutes: int | None = Field(default=None, description="时长（分钟）")
+    sound_enabled: bool = Field(default=False, description="呼吸声音开关")
+    vibration_enabled: bool = Field(default=False, description="震动开关")
+    sound_url: str | None = Field(default=None, description="呼吸声音")
+    mode: str | None = Field(default=None, description="模式（当前无独立字段，默认 null）")
+
+
+class TerminalUserDetailFunctionUsageSchema(BaseModel):
+    """用户详情页：功能使用设置区块。"""
+
+    sleep: TerminalUserDetailSleepUsageSchema
+    nap: TerminalUserDetailNapUsageSchema
+    focus: TerminalUserDetailFocusUsageSchema
+    breath: TerminalUserDetailBreathUsageSchema
+
+
+class TerminalUserDetailOutSchema(BaseModel):
+    """用户详情页聚合响应。"""
+
+    basic_info: TerminalUserDetailBasicInfoSchema
+    homepage_preference: TerminalUserDetailHomepagePreferenceSchema
+    function_usage: TerminalUserDetailFunctionUsageSchema
+
+
+class TerminalFavoriteLogTriggerSchema(BaseModel):
+    """终端：收藏行为触发（写 user_favorite_log）。"""
+
+    sound_id: int = Field(..., ge=1, description="声音 ID")
+    action: int = Field(..., description="1 收藏 2 取消")
+    sound_name: str | None = Field(default=None, max_length=100, description="声音名快照（可选）")
+    channel_name: str | None = Field(default=None, max_length=50, description="频道名快照（可选）")
+    category_path: str | None = Field(default=None, max_length=255, description="分类路径快照（可选）")
+
+    @field_validator("action")
+    @classmethod
+    def action_ok(cls, v: int) -> int:
+        if v not in (1, 2):
+            raise ValueError("action 必须为 1（收藏）或 2（取消）")
+        return v
+
+
+class TerminalPlayLogTriggerSchema(BaseModel):
+    """终端：播放行为触发（写 user_play_log）。"""
+
+    sound_id: int = Field(..., ge=1, description="声音 ID")
+    audio_id: int | None = Field(default=None, ge=1, description="音频 ID（可选）")
+    progress: int | None = Field(default=None, ge=0, description="播放进度（秒，可选）")
+    duration: int | None = Field(default=None, ge=0, description="总时长（秒，可选）")
+    sound_name: str | None = Field(default=None, max_length=100, description="声音名快照（可选）")
+    channel_name: str | None = Field(default=None, max_length=50, description="频道名快照（可选）")
+    category_path: str | None = Field(default=None, max_length=255, description="分类路径快照（可选）")
+
+
+class TerminalBrowseLogTriggerSchema(BaseModel):
+    """终端：浏览行为触发（写 user_browse_log）。"""
+
+    sound_id: int = Field(..., ge=1, description="声音 ID")
+    sound_name: str | None = Field(default=None, max_length=100, description="声音名快照（可选）")
+    channel_name: str | None = Field(default=None, max_length=50, description="频道名快照（可选）")
+    category_path: str | None = Field(default=None, max_length=255, description="分类路径快照（可选）")
+
+
+class TerminalShareLogTriggerSchema(BaseModel):
+    """终端：分享行为触发（写 user_share_log）。"""
+
+    sound_id: int = Field(..., ge=1, description="声音 ID")
+    share_type: str | None = Field(default=None, max_length=20, description="分享类型（可选）")
+    sound_name: str | None = Field(default=None, max_length=100, description="声音名快照（可选）")
+    channel_name: str | None = Field(default=None, max_length=50, description="频道名快照（可选）")
+    category_path: str | None = Field(default=None, max_length=255, description="分类路径快照（可选）")
+
+
 class TerminalUserQueryParam:
     """运营端：终端用户分页列表查询参数"""
 

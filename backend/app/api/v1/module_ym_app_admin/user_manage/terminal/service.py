@@ -14,8 +14,13 @@ from app.api.v1.module_system.auth.schema import (
     LogoutPayloadSchema,
     RefreshTokenPayloadSchema,
 )
-from app.api.v1.module_ym_app_admin.user_manage.terminal.crud import TerminalUserAdminCRUD, TerminalUserCRUD
+from app.api.v1.module_ym_app_admin.user_manage.terminal.crud import (
+    TerminalUserAdminCRUD,
+    TerminalUserCRUD,
+    UserPreferenceCRUD,
+)
 from app.api.v1.module_ym_app_admin.user_manage.terminal.login_log_query import (
+    fetch_latest_login_meta_by_user_ids,
     fetch_latest_os_by_user_ids,
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.terminal_presence import (
@@ -32,27 +37,43 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.log_crud import (
     UserShareLogCRUD,
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.log_event_service import (
+    BEHAVIOR_BROWSE,
+    BEHAVIOR_FAVORITE,
     BEHAVIOR_LOGIN,
+    BEHAVIOR_PLAY,
+    BEHAVIOR_SHARE,
     TerminalBehaviorLogEventService,
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.model import TerminalUserModel
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
+    TerminalBrowseLogTriggerSchema,
     TerminalBrowseLogOutSchema,
     TerminalBrowseLogQueryParam,
+    TerminalFavoriteLogTriggerSchema,
     TerminalFavoriteLogOutSchema,
     TerminalFavoriteLogQueryParam,
     TerminalLoginLogOutSchema,
     TerminalLoginLogQueryParam,
     TerminalPlayLogOutSchema,
     TerminalPlayLogQueryParam,
+    TerminalPlayLogTriggerSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
+    TerminalShareLogTriggerSchema,
     TerminalShareLogOutSchema,
     TerminalShareLogQueryParam,
     TerminalUserAdminOutSchema,
     TerminalUserAdminUpdateSchema,
     TerminalUserCreateSchema,
+    TerminalUserDetailBasicInfoSchema,
+    TerminalUserDetailBreathUsageSchema,
+    TerminalUserDetailFocusUsageSchema,
+    TerminalUserDetailFunctionUsageSchema,
+    TerminalUserDetailHomepagePreferenceSchema,
+    TerminalUserDetailNapUsageSchema,
+    TerminalUserDetailOutSchema,
+    TerminalUserDetailSleepUsageSchema,
     TerminalUserQueryParam,
 )
 from app.core.base_schema import BatchSetAvailable
@@ -253,6 +274,30 @@ class TerminalUserManageService:
     """运营端：终端用户列表（需 module_terminal:user:query）"""
 
     @staticmethod
+    def _flag(v: object | None) -> bool:
+        if v is None:
+            return False
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, (int, float)):
+            return v != 0
+        return str(v).strip() not in ("", "0", "false", "False", "none", "None")
+
+    @staticmethod
+    def _status_text(status: str | None) -> str:
+        return "停用" if status == "1" else "启用"
+
+    @staticmethod
+    def _gender_text(gender: str | None) -> str | None:
+        mapping = {"0": "未知", "1": "男", "2": "女"}
+        return mapping.get(gender or "")
+
+    @staticmethod
+    def _register_source_text(register_source: str | None) -> str | None:
+        mapping = {"miniprogram": "小程序", "app": "APP"}
+        return mapping.get((register_source or "").lower())
+
+    @staticmethod
     def _terminal_admin_search_base(
         search: TerminalUserQueryParam | None,
     ) -> dict:
@@ -302,6 +347,92 @@ class TerminalUserManageService:
         return result
 
     @classmethod
+    async def _build_terminal_user_detail(
+        cls,
+        *,
+        auth: AuthSchema,
+        redis: Redis,
+        user: TerminalUserModel,
+    ) -> dict:
+        pref = await UserPreferenceCRUD(auth).get_by_user_id_crud(user.id)
+        login_meta = (await fetch_latest_login_meta_by_user_ids(auth.db, [user.id])).get(user.id, {})
+        online = (await batch_terminal_users_online(redis, [user.id])).get(user.id, False)
+
+        basic = TerminalUserDetailBasicInfoSchema(
+            id=user.id,
+            member_account=user.uuid or "",
+            nickname=user.nickname,
+            gender=user.gender,
+            gender_text=cls._gender_text(user.gender),
+            phone=user.phone,
+            register_source=user.register_source,
+            register_source_text=cls._register_source_text(user.register_source),
+            birthday=user.birthday,
+            register_time=user.created_time,
+            last_login_time=login_meta.get("login_time") or user.last_login,
+            last_login_location=login_meta.get("login_location"),  # type: ignore[arg-type]
+            register_location=None,
+            status=user.status,
+            status_text=cls._status_text(user.status),
+            avatar_url=user.avatar_url,
+            os_info=login_meta.get("os_info"),  # type: ignore[arg-type]
+            is_online=online,
+        )
+
+        homepage = TerminalUserDetailHomepagePreferenceSchema(
+            home_background_image=None,
+            selected_sound_id=getattr(pref, "pref_sound_id", None),
+            selected_sound_name=None,
+            sleep_enabled=cls._flag(getattr(pref, "is_sleep_on", None)),
+            nap_enabled=cls._flag(getattr(pref, "is_nap_on", None)),
+            focus_enabled=cls._flag(getattr(pref, "is_focus_on", None)),
+            breath_enabled=cls._flag(getattr(pref, "is_breath_on", None)),
+            meditation_enabled=cls._flag(getattr(pref, "is_meditation_on", None)),
+            mix_play_enabled=cls._flag(getattr(pref, "is_mix_play_on", None)),
+        )
+
+        function_usage = TerminalUserDetailFunctionUsageSchema(
+            sleep=TerminalUserDetailSleepUsageSchema(
+                alarm_enabled=bool(getattr(pref, "sleep_alarm_url", None)),
+                alarm_url=getattr(pref, "sleep_alarm_url", None),
+                vibration_enabled=cls._flag(getattr(pref, "is_sleep_vibrate_on", None)),
+                volume=getattr(pref, "sleep_volume", None),
+                wake_url=getattr(pref, "sleep_wake_url", None),
+                auto_play=cls._flag(getattr(pref, "is_sleep_auto_play", None)),
+            ),
+            nap=TerminalUserDetailNapUsageSchema(
+                alarm_enabled=bool(getattr(pref, "nap_alarm_url", None)),
+                alarm_url=getattr(pref, "nap_alarm_url", None),
+                vibration_enabled=cls._flag(getattr(pref, "is_nap_vibrate_on", None)),
+                volume=getattr(pref, "nap_volume", None),
+                sound_url=getattr(pref, "nap_sound_url", None),
+                auto_play=cls._flag(getattr(pref, "is_nap_auto_play", None)),
+            ),
+            focus=TerminalUserDetailFocusUsageSchema(
+                duration_minutes=getattr(pref, "focus_duration", None),
+                tag_ids=getattr(pref, "focus_tag_ids", None),
+                mode=getattr(pref, "focus_mode", None),
+                short_rest_minutes=getattr(pref, "tomato_short_rest", None),
+                long_rest_minutes=getattr(pref, "tomato_long_rest", None),
+                music_url=getattr(pref, "focus_music_url", None),
+            ),
+            breath=TerminalUserDetailBreathUsageSchema(
+                duration_minutes=getattr(pref, "breath_duration", None),
+                sound_enabled=cls._flag(getattr(pref, "is_breath_sound_on", None)),
+                vibration_enabled=cls._flag(getattr(pref, "is_breath_vibrate_on", None)),
+                sound_url=getattr(pref, "breath_sound_url", None),
+                mode=None,
+            ),
+        )
+
+        detail = TerminalUserDetailOutSchema(
+            basic_info=basic,
+            homepage_preference=homepage,
+            function_usage=function_usage,
+        )
+        return detail.model_dump(mode="json")
+
+    @classmethod
     async def get_terminal_user_list_service(
         cls,
         *,
@@ -335,8 +466,7 @@ class TerminalUserManageService:
         user = await TerminalUserAdminCRUD(auth).get_by_id_crud(id=id)
         if not user:
             raise CustomException(msg="终端用户不存在")
-        rows = await cls._enrich_terminal_admin_rows(auth=auth, redis=redis, rows=[user])
-        return rows[0]
+        return await cls._build_terminal_user_detail(auth=auth, redis=redis, user=user)
 
     @classmethod
     async def update_terminal_user_service(
@@ -494,6 +624,111 @@ class TerminalUserLogService:
             order_by=order_by,
         )
         return [TerminalLoginLogOutSchema.model_validate(obj).model_dump(mode="json") for obj in rows]
+
+
+class TerminalUserLogTriggerService:
+    """终端：行为日志触发写入（收藏/播放/浏览/分享）。"""
+
+    @staticmethod
+    def _snapshot(auth: TerminalAuthSchema) -> dict:
+        if not auth.user:
+            raise CustomException(msg="用户未登录", code=10401, status_code=401)
+        gender: int | None = None
+        try:
+            gender = int(auth.user.gender) if auth.user.gender is not None else None
+        except (TypeError, ValueError):
+            gender = None
+        return {
+            "username": auth.user.openid[:12] if auth.user.openid else None,
+            "nickname": auth.user.nickname,
+            "phone": auth.user.phone,
+            "gender": gender,
+        }
+
+    @classmethod
+    async def set_favorite_log_service(
+        cls, *, auth: TerminalAuthSchema, data: TerminalFavoriteLogTriggerSchema
+    ) -> int:
+        if not auth.user:
+            raise CustomException(msg="用户未登录", code=10401, status_code=401)
+        payload = {
+            **cls._snapshot(auth),
+            "sound_id": data.sound_id,
+            "sound_name": data.sound_name,
+            "channel_name": data.channel_name,
+            "category_path": data.category_path,
+            "action": data.action,
+        }
+        return await TerminalBehaviorLogEventService.set_behavior_log(
+            auth=auth,
+            behavior_type=BEHAVIOR_FAVORITE,
+            specific_user=auth.user,
+            resource_dict=payload,
+        )
+
+    @classmethod
+    async def set_play_log_service(
+        cls, *, auth: TerminalAuthSchema, data: TerminalPlayLogTriggerSchema
+    ) -> int:
+        if not auth.user:
+            raise CustomException(msg="用户未登录", code=10401, status_code=401)
+        payload = {
+            **cls._snapshot(auth),
+            "sound_id": data.sound_id,
+            "audio_id": data.audio_id,
+            "progress": data.progress,
+            "duration": data.duration,
+            "sound_name": data.sound_name,
+            "channel_name": data.channel_name,
+            "category_path": data.category_path,
+        }
+        return await TerminalBehaviorLogEventService.set_behavior_log(
+            auth=auth,
+            behavior_type=BEHAVIOR_PLAY,
+            specific_user=auth.user,
+            resource_dict=payload,
+        )
+
+    @classmethod
+    async def set_browse_log_service(
+        cls, *, auth: TerminalAuthSchema, data: TerminalBrowseLogTriggerSchema
+    ) -> int:
+        if not auth.user:
+            raise CustomException(msg="用户未登录", code=10401, status_code=401)
+        payload = {
+            **cls._snapshot(auth),
+            "sound_id": data.sound_id,
+            "sound_name": data.sound_name,
+            "channel_name": data.channel_name,
+            "category_path": data.category_path,
+        }
+        return await TerminalBehaviorLogEventService.set_behavior_log(
+            auth=auth,
+            behavior_type=BEHAVIOR_BROWSE,
+            specific_user=auth.user,
+            resource_dict=payload,
+        )
+
+    @classmethod
+    async def set_share_log_service(
+        cls, *, auth: TerminalAuthSchema, data: TerminalShareLogTriggerSchema
+    ) -> int:
+        if not auth.user:
+            raise CustomException(msg="用户未登录", code=10401, status_code=401)
+        payload = {
+            **cls._snapshot(auth),
+            "sound_id": data.sound_id,
+            "share_type": data.share_type,
+            "sound_name": data.sound_name,
+            "channel_name": data.channel_name,
+            "category_path": data.category_path,
+        }
+        return await TerminalBehaviorLogEventService.set_behavior_log(
+            auth=auth,
+            behavior_type=BEHAVIOR_SHARE,
+            specific_user=auth.user,
+            resource_dict=payload,
+        )
 
 
 class TerminalUserProfileService:
