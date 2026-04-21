@@ -58,6 +58,47 @@ class TerminalProfileUpdateSchema(BaseModel):
         return v
 
 
+class TerminalDashboardHeaderSchema(BaseModel):
+    """终端首页统计：用户头部信息。"""
+
+    nickname: str = Field(default="MF用户", description="用户昵称")
+    avatar_url: str | None = Field(default=None, description="头像")
+    days_with_mf: int = Field(default=1, description="与 MF 相遇天数（最小为 1）")
+
+
+class TerminalDashboardSleepCardSchema(BaseModel):
+    """终端首页统计：睡眠卡片。"""
+
+    avg_minutes: int = Field(default=0, description="平均睡眠时长（分钟）")
+    avg_quality: int = Field(default=0, description="平均睡眠质量（0-100）")
+    total_minutes: int = Field(default=0, description="累计睡眠分钟数")
+
+
+class TerminalDashboardMeditationCardSchema(BaseModel):
+    """终端首页统计：冥想卡片。"""
+
+    avg_minutes: int = Field(default=0, description="平均冥想时长（分钟）")
+    avg_count: int = Field(default=0, description="平均冥想次数（按有记录日期平均）")
+    total_minutes: int = Field(default=0, description="累计冥想分钟数")
+
+
+class TerminalDashboardFocusCardSchema(BaseModel):
+    """终端首页统计：专注卡片。"""
+
+    avg_minutes: int = Field(default=0, description="平均专注时长（分钟）")
+    avg_count: int = Field(default=0, description="平均专注次数（按有记录日期平均）")
+    total_minutes: int = Field(default=0, description="累计专注分钟数")
+
+
+class TerminalDashboardOutSchema(BaseModel):
+    """终端首页统计聚合响应。"""
+
+    header: TerminalDashboardHeaderSchema
+    sleep: TerminalDashboardSleepCardSchema
+    meditation: TerminalDashboardMeditationCardSchema
+    focus: TerminalDashboardFocusCardSchema
+
+
 class TerminalUserCreateSchema(BaseModel):
     """内部创建终端用户（微信首登）"""
 

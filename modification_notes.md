@@ -42,3 +42,12 @@
   * 将 `terminal/controller.py` 精简为兼容导出层，并调整 `terminal/__init__.py` 从新控制器文件聚合路由。
   * 新增 `platform_settings` 与 `module_ym_app_admin` 聚合导出，减少深层 import 耦合。
   * 新增 `ROUTING_BOUNDARY.md` 与结构约束测试，防止未来再次混用 `get_current_terminal_user` 与 `AuthPermission`；`tests/test_terminal.py` 共 23 项通过。
+
+**[2026-04-21 17:28:00]**
+* Goal: 实现终端首页统计看板接口，为个人页面提供用户头部信息与睡眠/冥想/专注三类聚合统计数据。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/client_controller.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 在 `schema.py` 新增 dashboard 响应模型（`header/sleep/meditation/focus`），明确分钟数、质量分与平均次数字段语义。
+  * 在 `service.py` 新增 `get_dashboard_service`，按终端用户聚合 `user_sleep_record/user_meditation_record/user_focus_record` 计算总时长、平均时长、平均次数与相遇天数。
+  * 在 `client_controller.py` 新增 `GET /terminal/profile/dashboard`（终端鉴权）并接入统一响应包装。
+  * 在 `test_terminal.py` 补充 dashboard 未鉴权与登录态结构断言，`tests/test_terminal.py` 共 24 项通过。

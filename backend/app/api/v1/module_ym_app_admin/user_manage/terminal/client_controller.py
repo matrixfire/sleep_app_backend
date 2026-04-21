@@ -14,6 +14,7 @@ from app.api.v1.module_system.auth.schema import (
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
     TerminalBrowseLogTriggerSchema,
+    TerminalDashboardOutSchema,
     TerminalFavoriteLogTriggerSchema,
     TerminalPlayLogTriggerSchema,
     TerminalProfileOutSchema,
@@ -127,6 +128,18 @@ async def terminal_profile_me_get_controller(
     auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
 ) -> JSONResponse:
     data = await TerminalUserProfileService.get_profile_service(auth=auth)
+    return SuccessResponse(data=data, msg="查询成功")
+
+
+@TerminalProfileRouter.get(
+    "/dashboard",
+    summary="终端首页统计看板",
+    response_model=ResponseSchema[TerminalDashboardOutSchema],
+)
+async def terminal_profile_dashboard_controller(
+    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
+) -> JSONResponse:
+    data = await TerminalUserProfileService.get_dashboard_service(auth=auth)
     return SuccessResponse(data=data, msg="查询成功")
 
 

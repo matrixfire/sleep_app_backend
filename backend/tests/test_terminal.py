@@ -40,6 +40,7 @@ TERMINAL_REFRESH = "/terminal/auth/token/refresh"
 TERMINAL_LOGOUT = "/terminal/auth/logout"
 TERMINAL_PHONE_BIND = "/terminal/auth/phone/bind"
 TERMINAL_PROFILE_ME = "/terminal/profile/me"
+TERMINAL_PROFILE_DASHBOARD = "/terminal/profile/dashboard"
 TERMINAL_ADMIN_USER_LIST = "/terminal/admin/user/list"
 TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
 TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
@@ -122,6 +123,11 @@ def test_terminal_profile_me_unauthorized(test_client: TestClient) -> None:
     assert r.status_code == 401
 
 
+def test_terminal_profile_dashboard_unauthorized(test_client: TestClient) -> None:
+    r = test_client.get(TERMINAL_PROFILE_DASHBOARD)
+    assert r.status_code == 401
+
+
 def test_terminal_full_flow_login_profile_refresh_logout(test_client: TestClient) -> None:
     """串联：登录 → GET/PATCH 资料 → 刷新 token → 登出 → 再访问 /me 应 401。"""
     tokens = _login(test_client, f"pytest-flow-{uuid.uuid4()}")
@@ -134,6 +140,16 @@ def test_terminal_full_flow_login_profile_refresh_logout(test_client: TestClient
     profile = body_get["data"]
     assert "id" in profile and "openid" in profile
     assert profile["openid"].startswith("mock_")
+
+    r_dashboard = test_client.get(TERMINAL_PROFILE_DASHBOARD, headers=headers)
+    assert r_dashboard.status_code == 200, r_dashboard.text
+    dashboard_body = r_dashboard.json()
+    _assert_success_envelope(dashboard_body)
+    dashboard = dashboard_body["data"]
+    for key in ("header", "sleep", "meditation", "focus"):
+        assert key in dashboard
+    assert "days_with_mf" in dashboard["header"]
+    assert "avg_quality" in dashboard["sleep"]
 
     nickname = f"pytest-nick-{uuid.uuid4().hex[:8]}"
     r_patch = test_client.patch(
