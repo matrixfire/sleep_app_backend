@@ -63,6 +63,11 @@ class TerminalUserCreateSchema(BaseModel):
 
     openid: str = Field(..., min_length=1)
     unionid: str | None = None
+    register_source: str | None = Field(
+        default="miniprogram",
+        max_length=32,
+        description="注册来源：miniprogram=小程序，app=APP",
+    )
 
 
 class TerminalUserAdminUpdateSchema(BaseModel):
@@ -87,12 +92,16 @@ class TerminalUserAdminUpdateSchema(BaseModel):
 
 
 class TerminalUserAdminOutSchema(BaseModel):
-    """运营端：终端用户列表/详情字段（含审计字段）"""
+    """运营端：终端用户列表/详情字段（含审计字段；对齐平台用户管理原型扩展字段）"""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: int = Field(..., description="主键")
     uuid: str = Field(..., description="UUID")
+    member_account: str = Field(
+        default="",
+        description="会员账号展示字段，当前与 uuid 一致，供前端列表「会员账号」列使用",
+    )
     openid: str = Field(..., description="微信 openid")
     unionid: str | None = Field(default=None, description="微信 unionid")
     nickname: str | None = Field(default=None, description="昵称")
@@ -100,7 +109,16 @@ class TerminalUserAdminOutSchema(BaseModel):
     gender: str = Field(default="0", description="性别 0未知 1男 2女")
     birthday: date | None = Field(default=None, description="生日")
     phone: str | None = Field(default=None, description="手机号")
+    register_source: str | None = Field(
+        default=None, description="注册来源：miniprogram=小程序 app=APP，历史数据可为空"
+    )
     last_login: datetime | None = Field(default=None, description="最近登录时间")
+    os_info: str | None = Field(
+        default=None, description="最近登录操作系统/UA（来自 user_login_log）"
+    )
+    is_online: bool = Field(
+        default=False, description="当前是否存在有效终端访问令牌会话（Redis）"
+    )
     status: str = Field(default="0", description="0启用 1停用")
     description: str | None = Field(default=None, description="备注")
     created_time: datetime = Field(..., description="创建时间")
@@ -132,12 +150,17 @@ class TerminalUserQueryParam:
             description="最近登录时间范围",
             examples=["2025-01-01 00:00:00", "2025-12-31 23:59:59"],
         ),
+        online_status: str | None = Query(
+            None,
+            description="在线状态筛选：1=当前在线（有有效会话）0=离线",
+        ),
     ) -> None:
         self.openid = (QueueEnum.like.value, openid)
         self.nickname = (QueueEnum.like.value, nickname)
         self.phone = (QueueEnum.like.value, phone)
         self.unionid = (QueueEnum.like.value, unionid)
         self.status = (QueueEnum.eq.value, status)
+        self.online_status = online_status
         if created_time and len(created_time) == 2:
             self.created_time = (QueueEnum.between.value, (created_time[0], created_time[1]))
         if updated_time and len(updated_time) == 2:

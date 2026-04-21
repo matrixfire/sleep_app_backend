@@ -1,5 +1,6 @@
 import json
 import uuid
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 
 from fastapi import Request
@@ -14,6 +15,15 @@ from app.api.v1.module_system.auth.schema import (
     RefreshTokenPayloadSchema,
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.crud import TerminalUserAdminCRUD, TerminalUserCRUD
+from app.api.v1.module_ym_app_admin.user_manage.terminal.login_log_query import (
+    fetch_latest_os_by_user_ids,
+)
+from app.api.v1.module_ym_app_admin.user_manage.terminal.terminal_presence import (
+    batch_terminal_users_online,
+    register_terminal_session,
+    snapshot_online_terminal_user_ids,
+    unregister_terminal_session,
+)
 from app.api.v1.module_ym_app_admin.user_manage.terminal.log_crud import (
     UserBrowseLogCRUD,
     UserFavoriteLogCRUD,
@@ -141,6 +151,8 @@ class TerminalLoginService:
             expire=int(refresh_expires.total_seconds()),
         )
 
+        await register_terminal_session(redis, user.id, session_id)
+
         log.info("终端用户登录成功 terminal_user_id=%s openid=%s", user.id, openid)
 
         return JWTOutSchema(
@@ -230,6 +242,9 @@ class TerminalLoginService:
             f"{RedisInitKeyConfig.TERMINAL_ACCESS_TOKEN.key}:{session_id}",
             f"{RedisInitKeyConfig.TERMINAL_REFRESH_TOKEN.key}:{session_id}",
         )
+        terminal_user_id = session_info.get("terminal_user_id")
+        if terminal_user_id:
+            await unregister_terminal_session(redis, int(terminal_user_id), session_id)
         log.info("终端用户退出 session_id=%s", session_id)
         return True
 
@@ -237,36 +252,98 @@ class TerminalLoginService:
 class TerminalUserManageService:
     """运营端：终端用户列表（需 module_terminal:user:query）"""
 
+    @staticmethod
+    def _terminal_admin_search_base(
+        search: TerminalUserQueryParam | None,
+    ) -> dict:
+        """构建 terminal_user 表可查询字段（排除 online_status）。"""
+        if not search:
+            return {}
+        keys = (
+            "openid",
+            "nickname",
+            "phone",
+            "unionid",
+            "status",
+            "created_time",
+            "updated_time",
+            "last_login",
+        )
+        out: dict = {}
+        for key in keys:
+            if not hasattr(search, key):
+                continue
+            val = getattr(search, key)
+            if val is None:
+                continue
+            if isinstance(val, tuple) and len(val) >= 2 and val[1] in (None, ""):
+                continue
+            out[key] = val
+        return out
+
+    @classmethod
+    async def _enrich_terminal_admin_rows(
+        cls,
+        *,
+        auth: AuthSchema,
+        redis: Redis,
+        rows: Sequence[TerminalUserModel],
+    ) -> list[dict]:
+        ids = [obj.id for obj in rows]
+        os_map = await fetch_latest_os_by_user_ids(auth.db, ids)
+        online_map = await batch_terminal_users_online(redis, ids)
+        result: list[dict] = []
+        for obj in rows:
+            row = TerminalUserAdminOutSchema.model_validate(obj).model_dump(mode="json")
+            row["member_account"] = row.get("uuid") or ""
+            row["os_info"] = os_map.get(obj.id)
+            row["is_online"] = online_map.get(obj.id, False)
+            result.append(row)
+        return result
+
     @classmethod
     async def get_terminal_user_list_service(
         cls,
         *,
         auth: AuthSchema,
+        redis: Redis,
         search: TerminalUserQueryParam | None = None,
         order_by: list[dict[str, str]] | None = None,
     ) -> list[dict]:
-        search_dict = dict(search.__dict__) if search else {}
+        search_dict = cls._terminal_admin_search_base(search)
+        online_raw = getattr(search, "online_status", None) if search else None
+        if online_raw == "1":
+            online_ids = await snapshot_online_terminal_user_ids(redis)
+            if not online_ids:
+                return []
+            search_dict["id"] = ("in", online_ids)
+        elif online_raw == "0":
+            online_ids = await snapshot_online_terminal_user_ids(redis)
+            if online_ids:
+                search_dict["id"] = ("not in", online_ids)
+
         rows = await TerminalUserAdminCRUD(auth).get_list_crud(
             search=search_dict or None,
             order_by=order_by,
         )
-        return [
-            TerminalUserAdminOutSchema.model_validate(obj).model_dump(mode="json")
-            for obj in rows
-        ]
+        return await cls._enrich_terminal_admin_rows(auth=auth, redis=redis, rows=rows)
 
     @classmethod
-    async def get_terminal_user_detail_service(cls, *, auth: AuthSchema, id: int) -> dict:
+    async def get_terminal_user_detail_service(
+        cls, *, auth: AuthSchema, redis: Redis, id: int
+    ) -> dict:
         user = await TerminalUserAdminCRUD(auth).get_by_id_crud(id=id)
         if not user:
             raise CustomException(msg="终端用户不存在")
-        return TerminalUserAdminOutSchema.model_validate(user).model_dump(mode="json")
+        rows = await cls._enrich_terminal_admin_rows(auth=auth, redis=redis, rows=[user])
+        return rows[0]
 
     @classmethod
     async def update_terminal_user_service(
         cls,
         *,
         auth: AuthSchema,
+        redis: Redis,
         id: int,
         data: TerminalUserAdminUpdateSchema,
     ) -> dict:
@@ -281,7 +358,8 @@ class TerminalUserManageService:
             if any(row.id != id for row in dup):
                 raise CustomException(msg="该 unionid 已被其他终端用户占用")
         updated = await TerminalUserAdminCRUD(auth).update(id=id, data=data)
-        return TerminalUserAdminOutSchema.model_validate(updated).model_dump(mode="json")
+        rows = await cls._enrich_terminal_admin_rows(auth=auth, redis=redis, rows=[updated])
+        return rows[0]
 
     @classmethod
     async def delete_terminal_user_service(cls, *, auth: AuthSchema, ids: list[int]) -> None:

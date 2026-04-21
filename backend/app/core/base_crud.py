@@ -399,6 +399,11 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
                     conditions.append(attr.like(f"%{val}%"))
                 elif seq == "in" and val:
                     conditions.append(attr.in_(val))
+                elif seq == "not in" and val is not None:
+                    if isinstance(val, (list, tuple, set)) and len(val) == 0:
+                        pass
+                    else:
+                        conditions.append(attr.notin_(val))
                 elif seq == "between" and isinstance(val, (list, tuple)) and len(val) == 2:
                     conditions.append(attr.between(val[0], val[1]))
                 elif seq == "!=" or (seq == "ne" and val):

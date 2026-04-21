@@ -38,4 +38,10 @@ class TerminalUserModel(ModelMixin):
     last_login: Mapped[datetime | None] = mapped_column(
         DateTime, default=None, comment="最近登录时间"
     )
+    register_source: Mapped[str | None] = mapped_column(
+        String(32),
+        default=None,
+        nullable=True,
+        comment="注册来源：miniprogram / app 等",
+    )
     # 预留：解密手机号的 session_key 仅服务端短期使用时可存 redis，不存库

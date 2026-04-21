@@ -38,8 +38,10 @@ from app.common.response import ResponseSchema, SuccessResponse
 from app.core.base_params import PaginationQueryParam
 from app.core.base_schema import BatchSetAvailable
 from app.core.dependencies import AuthPermission, db_getter, get_current_terminal_user, redis_getter
+from app.core.exceptions import CustomException
 from app.core.logger import log
 from app.core.router_class import OperationLogRoute
+from starlette import status as http_status
 
 TerminalAuthRouter = APIRouter(prefix="/auth", tags=["终端-认证"])
 
@@ -169,10 +171,12 @@ async def terminal_profile_me_patch_controller(
 async def terminal_user_admin_list_controller(
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[TerminalUserQueryParam, Depends()],
+    redis: Annotated[Redis, Depends(redis_getter)],
     auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:query"]))],
 ) -> JSONResponse:
     rows = await TerminalUserManageService.get_terminal_user_list_service(
         auth=auth,
+        redis=redis,
         search=search,
         order_by=page.order_by,
     )
@@ -193,9 +197,12 @@ async def terminal_user_admin_list_controller(
 )
 async def terminal_user_admin_detail_controller(
     id: Annotated[int, Path(description="终端用户主键 ID")],
+    redis: Annotated[Redis, Depends(redis_getter)],
     auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:detail"]))],
 ) -> JSONResponse:
-    data = await TerminalUserManageService.get_terminal_user_detail_service(auth=auth, id=id)
+    data = await TerminalUserManageService.get_terminal_user_detail_service(
+        auth=auth, redis=redis, id=id
+    )
     log.info("运营端查询终端用户详情成功 id=%s", id)
     return SuccessResponse(data=data, msg="查询成功")
 
@@ -339,10 +346,28 @@ async def terminal_user_admin_login_log_list_controller(
 async def terminal_user_admin_update_controller(
     data: TerminalUserAdminUpdateSchema,
     id: Annotated[int, Path(description="终端用户主键 ID")],
+    redis: Annotated[Redis, Depends(redis_getter)],
     auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:update"]))],
 ) -> JSONResponse:
     result = await TerminalUserManageService.update_terminal_user_service(
-        auth=auth, id=id, data=data
+        auth=auth, redis=redis, id=id, data=data
+    )
+
+
+@TerminalAdminRouter.post(
+    "/user/{id}/password/reset",
+    summary="重置密码（占位）",
+    description="终端用户为微信 OAuth 登录，无主站密码；接口占位供前端联调，返回 HTTP 501。",
+)
+async def terminal_user_admin_password_reset_placeholder_controller(
+    id: Annotated[int, Path(description="终端用户主键 ID")],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:update"]))],
+) -> JSONResponse:
+    log.info("终端用户重置密码占位请求 id=%s", id)
+    raise CustomException(
+        msg="终端用户使用微信登录，不支持本地密码重置；如需限制访问请停用账号或使用后续扩展能力。",
+        code=501,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
     )
     log.info("运营端修改终端用户成功 id=%s", id)
     return SuccessResponse(data=result, msg="修改成功")
