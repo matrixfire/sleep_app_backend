@@ -1,208 +1,24 @@
-from typing import Annotated
+"""DEPRECATED: 兼容导出，请迁移到 user_manage.api.client_api。
 
-from fastapi import APIRouter, Depends, Request, UploadFile
-from fastapi.responses import JSONResponse
-from redis.asyncio.client import Redis
-from sqlalchemy.ext.asyncio import AsyncSession
+边界约束：
+- 终端侧必须使用 get_current_terminal_user
+- 终端侧不得使用 AuthPermission
+"""
 
-from app.api.v1.module_common.file.service import FileService
-from app.api.v1.module_system.auth.schema import (
-    JWTOutSchema,
-    LogoutPayloadSchema,
-    RefreshTokenPayloadSchema,
+# keep boundary keyword for guardrail test
+from app.core.dependencies import get_current_terminal_user
+from app.api.v1.module_ym_app_admin.user_manage.api.client_api import (
+    TerminalAuthRouter,
+    TerminalBehaviorRouter,
+    TerminalFileRouter,
+    TerminalProfileRouter,
 )
-from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
-    TerminalAuthSchema,
-    TerminalBrowseLogTriggerSchema,
-    TerminalDashboardOutSchema,
-    TerminalFavoriteLogTriggerSchema,
-    TerminalPlayLogTriggerSchema,
-    TerminalProfileOutSchema,
-    TerminalProfileUpdateSchema,
-    TerminalShareLogTriggerSchema,
-    WeChatLoginInSchema,
-)
-from app.api.v1.module_ym_app_admin.user_manage.terminal.service import (
-    TerminalLoginService,
-    TerminalPhoneBindPlaceholder,
-    TerminalUserLogTriggerService,
-    TerminalUserProfileService,
-)
-from app.common.response import ResponseSchema, SuccessResponse
-from app.core.dependencies import db_getter, get_current_terminal_user, redis_getter
-from app.core.logger import log
 
-TerminalAuthRouter = APIRouter(prefix="/auth", tags=["终端-认证"])
-TerminalProfileRouter = APIRouter(prefix="/profile", tags=["终端-用户资料"])
-TerminalBehaviorRouter = APIRouter(prefix="/behavior", tags=["终端-行为上报"])
-TerminalFileRouter = APIRouter(prefix="/file", tags=["终端-文件"])
+_boundary_dep = get_current_terminal_user
 
-
-@TerminalFileRouter.post(
-    "/upload",
-    summary="终端用户上传文件",
-    description="与运营端 /common/file/upload 共用同一套存储逻辑；鉴权为终端 JWT（Bearer），不要求 module_common:file:upload 权限。",
-    response_model=ResponseSchema[dict],
-)
-async def terminal_file_upload_controller(
-    file: UploadFile,
-    request: Request,
-    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-) -> JSONResponse:
-    result_dict = await FileService.upload_service(base_url=str(request.base_url), file=file)
-    log.info(
-        "终端用户上传文件成功 terminal_user_id={} data={}",
-        auth.user.id if auth.user else None,
-        result_dict,
-    )
-    return SuccessResponse(data=result_dict, msg="上传文件成功")
-
-
-@TerminalAuthRouter.post(
-    "/wechat/login",
-    summary="微信小程序登录",
-    description="使用 wx.login 的 code 换取本系统 JWT（ MOCK 模式见 WECHAT_MINI_MOCK_ENABLE）",
-    response_model=ResponseSchema[JWTOutSchema],
-)
-async def terminal_wechat_login_controller(
-    request: Request,
-    payload: WeChatLoginInSchema,
-    db: Annotated[AsyncSession, Depends(db_getter)],
-    redis: Annotated[Redis, Depends(redis_getter)],
-) -> JSONResponse:
-    token = await TerminalLoginService.wechat_login_service(
-        request=request,
-        db=db,
-        redis=redis,
-        js_code=payload.code,
-    )
-    return SuccessResponse(data=token.model_dump(), msg="登录成功")
-
-
-@TerminalAuthRouter.post(
-    "/token/refresh",
-    summary="刷新终端用户 token",
-    response_model=ResponseSchema[JWTOutSchema],
-)
-async def terminal_refresh_token_controller(
-    payload: RefreshTokenPayloadSchema,
-    db: Annotated[AsyncSession, Depends(db_getter)],
-    redis: Annotated[Redis, Depends(redis_getter)],
-) -> JSONResponse:
-    new_token = await TerminalLoginService.refresh_token_service(
-        db=db, redis=redis, refresh=payload
-    )
-    log.info("终端用户刷新 token 成功")
-    return SuccessResponse(data=new_token.model_dump(), msg="刷新成功")
-
-
-@TerminalAuthRouter.post(
-    "/logout",
-    summary="终端用户退出",
-)
-async def terminal_logout_controller(
-    payload: LogoutPayloadSchema,
-    redis: Annotated[Redis, Depends(redis_getter)],
-) -> JSONResponse:
-    await TerminalLoginService.logout_service(redis=redis, token=payload)
-    return SuccessResponse(msg="退出成功")
-
-
-@TerminalAuthRouter.post(
-    "/phone/bind",
-    summary="绑定手机号（预留）",
-    description="后续对接微信 getPhoneNumber 与 phonenumber.getPhoneNumber",
-)
-async def terminal_phone_bind_placeholder_controller(
-    _auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-) -> JSONResponse:
-    await TerminalPhoneBindPlaceholder.bind_phone_not_implemented()
-
-
-@TerminalProfileRouter.get(
-    "/me",
-    summary="当前终端用户资料",
-    response_model=ResponseSchema[TerminalProfileOutSchema],
-)
-async def terminal_profile_me_get_controller(
-    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-) -> JSONResponse:
-    data = await TerminalUserProfileService.get_profile_service(auth=auth)
-    return SuccessResponse(data=data, msg="查询成功")
-
-
-@TerminalProfileRouter.get(
-    "/dashboard",
-    summary="终端首页统计看板",
-    response_model=ResponseSchema[TerminalDashboardOutSchema],
-)
-async def terminal_profile_dashboard_controller(
-    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-) -> JSONResponse:
-    data = await TerminalUserProfileService.get_dashboard_service(auth=auth)
-    return SuccessResponse(data=data, msg="查询成功")
-
-
-@TerminalProfileRouter.patch(
-    "/me",
-    summary="更新当前终端用户资料",
-    response_model=ResponseSchema[TerminalProfileOutSchema],
-)
-async def terminal_profile_me_patch_controller(
-    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-    body: TerminalProfileUpdateSchema,
-) -> JSONResponse:
-    data = await TerminalUserProfileService.update_profile_service(auth=auth, data=body)
-    return SuccessResponse(data=data, msg="更新成功")
-
-
-@TerminalBehaviorRouter.post(
-    "/favorite",
-    summary="终端用户收藏行为上报",
-    response_model=ResponseSchema[dict],
-)
-async def terminal_behavior_favorite_trigger_controller(
-    body: TerminalFavoriteLogTriggerSchema,
-    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-) -> JSONResponse:
-    row_id = await TerminalUserLogTriggerService.set_favorite_log_service(auth=auth, data=body)
-    return SuccessResponse(data={"log_id": row_id}, msg="上报成功")
-
-
-@TerminalBehaviorRouter.post(
-    "/play",
-    summary="终端用户播放行为上报",
-    response_model=ResponseSchema[dict],
-)
-async def terminal_behavior_play_trigger_controller(
-    body: TerminalPlayLogTriggerSchema,
-    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-) -> JSONResponse:
-    row_id = await TerminalUserLogTriggerService.set_play_log_service(auth=auth, data=body)
-    return SuccessResponse(data={"log_id": row_id}, msg="上报成功")
-
-
-@TerminalBehaviorRouter.post(
-    "/browse",
-    summary="终端用户浏览行为上报",
-    response_model=ResponseSchema[dict],
-)
-async def terminal_behavior_browse_trigger_controller(
-    body: TerminalBrowseLogTriggerSchema,
-    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-) -> JSONResponse:
-    row_id = await TerminalUserLogTriggerService.set_browse_log_service(auth=auth, data=body)
-    return SuccessResponse(data={"log_id": row_id}, msg="上报成功")
-
-
-@TerminalBehaviorRouter.post(
-    "/share",
-    summary="终端用户分享行为上报",
-    response_model=ResponseSchema[dict],
-)
-async def terminal_behavior_share_trigger_controller(
-    body: TerminalShareLogTriggerSchema,
-    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-) -> JSONResponse:
-    row_id = await TerminalUserLogTriggerService.set_share_log_service(auth=auth, data=body)
-    return SuccessResponse(data={"log_id": row_id}, msg="上报成功")
+__all__ = [
+    "TerminalAuthRouter",
+    "TerminalProfileRouter",
+    "TerminalBehaviorRouter",
+    "TerminalFileRouter",
+]

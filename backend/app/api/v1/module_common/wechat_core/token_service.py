@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-from apscheduler.triggers.interval import IntervalTrigger
 from redis.asyncio.client import Redis
 
 from app.common.enums import RedisInitKeyConfig
@@ -21,9 +20,8 @@ from app.core.logger import log
 from app.core.redis_crud import RedisCURD
 
 WECHAT_CGI_ACCESS_TOKEN_URL = "https://api.weixin.qq.com/cgi-bin/token"
-_CGI_TOKEN_JOB_ID = "builtin_wechat_mini_cgi_access_token"
 # Redis 过期比微信 expires_in 略短，避免边界上使用已失效 token
-_CGI_TOKEN_TTL_BUFFER_SECONDS = 300
+CGI_TOKEN_TTL_BUFFER_SECONDS = 300
 
 
 def wechat_mini_cgi_token_configured() -> bool:
@@ -66,7 +64,7 @@ async def refresh_wechat_mini_cgi_access_token(redis: Redis) -> str | None:
         return None
 
     expires_in = int(data.get("expires_in") or 7200)
-    ttl = max(expires_in - _CGI_TOKEN_TTL_BUFFER_SECONDS, 60)
+    ttl = max(expires_in - CGI_TOKEN_TTL_BUFFER_SECONDS, 60)
 
     redis_key = RedisInitKeyConfig.WECHAT_MINI_CGI_ACCESS_TOKEN.key
     ok = await RedisCURD(redis).set(key=redis_key, value=token, expire=ttl)
@@ -98,33 +96,3 @@ async def get_wechat_mini_cgi_access_token(redis: Redis) -> str:
     if not token:
         raise CustomException(msg="微信小程序服务端 access_token 不可用，请检查凭证与网络")
     return token
-
-
-async def _scheduled_refresh_wechat_mini_cgi_access_token() -> None:
-    from app.core.ap_scheduler import SchedulerUtil
-
-    rd = SchedulerUtil.redis_instance
-    if not rd:
-        log.warning("调度任务：Redis 未就绪，跳过 CGI access_token 刷新")
-        return
-    await refresh_wechat_mini_cgi_access_token(rd)
-
-
-def register_wechat_mini_cgi_token_scheduler() -> None:
-    """在 init_scheduler 之后调用；未配置 AppId/Secret 时不注册。"""
-    if not wechat_mini_cgi_token_configured():
-        log.info("未配置微信小程序 AppId/Secret，不注册 CGI access_token 定时任务")
-        return
-
-    from app.core.ap_scheduler import scheduler
-
-    interval = max(int(settings.WECHAT_MINI_CGI_TOKEN_REFRESH_SECONDS), 300)
-    scheduler.add_job(
-        _scheduled_refresh_wechat_mini_cgi_access_token,
-        IntervalTrigger(seconds=interval),
-        id=_CGI_TOKEN_JOB_ID,
-        name="微信小程序 CGI access_token 刷新",
-        jobstore="default",
-        replace_existing=True,
-    )
-    log.info(f"已注册 CGI access_token 定时任务，间隔 {interval}s")

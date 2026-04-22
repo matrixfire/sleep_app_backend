@@ -19,6 +19,7 @@ from .log import (
 )
 from .mix import UserMixItemModel, UserMixModel
 from .preference import UserPreferenceModel
+from .user_identity import TerminalUserIdentityModel
 from .record import (
     UserBreathRecordModel,
     UserFocusRecordModel,
@@ -27,7 +28,7 @@ from .record import (
     UserNapRecordModel,
     UserSleepRecordModel,
 )
-from .terminal import TerminalUserModel
+from .user import TerminalUserModel
 
 __all__ = [
     # 日志
@@ -52,4 +53,5 @@ __all__ = [
     "UserMixItemModel",
     # 终端用户
     "TerminalUserModel",
+    "TerminalUserIdentityModel",
 ]

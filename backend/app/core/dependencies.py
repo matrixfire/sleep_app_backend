@@ -243,9 +243,13 @@ async def get_current_terminal_user(
 
     module_terminal 在函数内导入，避免与 controller 形成循环依赖。
     """
-    from app.api.v1.module_ym_app_admin.user_manage.terminal.crud import TerminalUserCRUD
+    from app.api.v1.module_ym_app_admin.user_manage.repositories.user_repository import (
+        TerminalUserCRUD,
+    )
     from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import TerminalAuthSchema
-    from app.api.v1.module_ym_app_admin.user_manage.terminal.service import USER_TYPE_TERMINAL
+    from app.api.v1.module_ym_app_admin.user_manage.services.auth_service import (
+        USER_TYPE_TERMINAL,
+    )
 
     if not token:
         raise CustomException(msg="认证已失效", code=10401, status_code=401)

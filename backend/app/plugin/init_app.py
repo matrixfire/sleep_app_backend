@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
         log.info("✅ Redis数据字典初始化完成")
         await SchedulerUtil.init_scheduler(redis=app.state.redis)
         log.info("✅ 定时任务调度器初始化完成")
-        from app.api.v1.module_ym_app_admin.user_manage.terminal.wechat_cgi_token import (
+        from app.api.v1.module_common.wechat_core.scheduler import (
             refresh_wechat_mini_cgi_access_token_if_configured,
             register_wechat_mini_cgi_token_scheduler,
         )

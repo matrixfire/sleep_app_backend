@@ -13,7 +13,6 @@ from app.config.setting import settings
 from app.core.exceptions import CustomException
 from app.core.logger import log
 
-
 WECHAT_CODE2SESSION_URL = "https://api.weixin.qq.com/sns/jscode2session"
 
 

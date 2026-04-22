@@ -4,7 +4,7 @@ from sqlalchemy import Date, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.common.enums import PermissionFilterStrategy
-from app.core.base_model import MappedBase, ModelMixin
+from app.core.base_model import ModelMixin
 
 
 class TerminalUserModel(ModelMixin):
