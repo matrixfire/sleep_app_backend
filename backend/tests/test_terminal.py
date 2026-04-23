@@ -50,6 +50,16 @@ TERMINAL_PROFILE_PREFERENCE_NAP = "/terminal/profile/preference/nap"
 TERMINAL_PROFILE_PREFERENCE_FOCUS = "/terminal/profile/preference/focus"
 TERMINAL_PROFILE_PREFERENCE_BREATH = "/terminal/profile/preference/breath"
 TERMINAL_PROFILE_PREFERENCE_MEDITATION = "/terminal/profile/preference/meditation"
+TERMINAL_SLEEP_RECORD = "/terminal/sleep/record"
+TERMINAL_SLEEP_RECORD_LATEST = "/terminal/sleep/record/latest"
+TERMINAL_NAP_RECORD = "/terminal/nap/record"
+TERMINAL_NAP_RECORD_LATEST = "/terminal/nap/record/latest"
+TERMINAL_FOCUS_RECORD = "/terminal/focus/record"
+TERMINAL_FOCUS_RECORD_LATEST = "/terminal/focus/record/latest"
+TERMINAL_BREATH_RECORD = "/terminal/breath/record"
+TERMINAL_BREATH_RECORD_LATEST = "/terminal/breath/record/latest"
+TERMINAL_MEDITATION_RECORD = "/terminal/meditation/record"
+TERMINAL_MEDITATION_RECORD_LATEST = "/terminal/meditation/record/latest"
 TERMINAL_ADMIN_USER_LIST = "/terminal/admin/user/list"
 TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
 TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
@@ -447,6 +457,332 @@ def test_terminal_profile_meditation_preference_boundary_validation(test_client:
         json={"is_meditation_on": 3},
     )
     assert r_bad_flag.status_code == 422
+
+
+def test_terminal_sleep_record_create_and_latest_echo(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-sleep-record-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    payload = {
+        "sleep_start": "2026-04-22 23:00:00",
+        "sleep_end": "2026-04-23 07:00:00",
+        "plan_duration": 28800,
+        "alarm_on": 1,
+        "volume": 45,
+        "vibration_on": 1,
+        "auto_play": 0,
+        "score": 90,
+    }
+    r_create = test_client.post(TERMINAL_SLEEP_RECORD, headers=headers, json=payload)
+    assert r_create.status_code == 200, r_create.text
+    create_body = r_create.json()
+    _assert_success_envelope(create_body)
+    created = create_body["data"]
+    assert created["real_duration"] == 8 * 60 * 60
+    assert created["score"] == 90
+
+    r_latest = test_client.get(TERMINAL_SLEEP_RECORD_LATEST, headers=headers)
+    assert r_latest.status_code == 200, r_latest.text
+    latest_body = r_latest.json()
+    _assert_success_envelope(latest_body)
+    latest = latest_body["data"]
+    assert latest["id"] == created["id"]
+    assert latest["sleep_start"] == created["sleep_start"]
+    assert latest["sleep_end"] == created["sleep_end"]
+    assert latest["real_duration"] == created["real_duration"]
+
+
+def test_terminal_sleep_record_boundary_end_before_start(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-sleep-record-boundary-a-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_SLEEP_RECORD,
+        headers=headers,
+        json={
+            "sleep_start": "2026-04-23 07:00:00",
+            "sleep_end": "2026-04-23 06:00:00",
+            "plan_duration": 3600,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
+
+
+def test_terminal_sleep_record_boundary_duration_too_long(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-sleep-record-boundary-b-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_SLEEP_RECORD,
+        headers=headers,
+        json={
+            "sleep_start": "2026-04-21 00:00:00",
+            "sleep_end": "2026-04-23 02:00:00",
+            "plan_duration": 100,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
+
+
+def test_terminal_nap_record_create_and_latest_echo(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-nap-record-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    payload = {
+        "nap_start": "2026-04-23 13:00:00",
+        "nap_end": "2026-04-23 13:30:00",
+        "plan_duration": 1800,
+        "alarm_on": 1,
+        "volume": 35,
+        "vibration_on": 1,
+        "auto_play": 0,
+    }
+    r_create = test_client.post(TERMINAL_NAP_RECORD, headers=headers, json=payload)
+    assert r_create.status_code == 200, r_create.text
+    create_body = r_create.json()
+    _assert_success_envelope(create_body)
+    created = create_body["data"]
+    assert created["real_duration"] == 30 * 60
+    assert created["alarm_on"] == 1
+
+    r_latest = test_client.get(TERMINAL_NAP_RECORD_LATEST, headers=headers)
+    assert r_latest.status_code == 200, r_latest.text
+    latest_body = r_latest.json()
+    _assert_success_envelope(latest_body)
+    latest = latest_body["data"]
+    assert latest["id"] == created["id"]
+    assert latest["nap_start"] == created["nap_start"]
+    assert latest["nap_end"] == created["nap_end"]
+    assert latest["real_duration"] == created["real_duration"]
+
+
+def test_terminal_nap_record_boundary_end_before_start(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-nap-record-boundary-a-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_NAP_RECORD,
+        headers=headers,
+        json={
+            "nap_start": "2026-04-23 14:00:00",
+            "nap_end": "2026-04-23 13:50:00",
+            "plan_duration": 600,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
+
+
+def test_terminal_nap_record_boundary_duration_too_long(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-nap-record-boundary-b-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_NAP_RECORD,
+        headers=headers,
+        json={
+            "nap_start": "2026-04-21 00:00:00",
+            "nap_end": "2026-04-23 02:00:00",
+            "plan_duration": 100,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
+
+
+def test_terminal_focus_record_create_and_latest_echo(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-focus-record-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    payload = {
+        "focus_start": "2026-04-23 09:00:00",
+        "focus_end": "2026-04-23 09:25:00",
+        "plan_duration": 1500,
+        "focus_mode": "tomato",
+        "tomato_short_rest": 300,
+        "tomato_long_rest": 900,
+        "is_finished": 1,
+    }
+    r_create = test_client.post(TERMINAL_FOCUS_RECORD, headers=headers, json=payload)
+    assert r_create.status_code == 200, r_create.text
+    create_body = r_create.json()
+    _assert_success_envelope(create_body)
+    created = create_body["data"]
+    assert created["real_duration"] == 25 * 60
+    assert created["focus_mode"] == "tomato"
+
+    r_latest = test_client.get(TERMINAL_FOCUS_RECORD_LATEST, headers=headers)
+    assert r_latest.status_code == 200, r_latest.text
+    latest_body = r_latest.json()
+    _assert_success_envelope(latest_body)
+    latest = latest_body["data"]
+    assert latest["id"] == created["id"]
+    assert latest["focus_start"] == created["focus_start"]
+    assert latest["focus_end"] == created["focus_end"]
+    assert latest["real_duration"] == created["real_duration"]
+
+
+def test_terminal_focus_record_boundary_end_before_start(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-focus-record-boundary-a-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_FOCUS_RECORD,
+        headers=headers,
+        json={
+            "focus_start": "2026-04-23 09:25:00",
+            "focus_end": "2026-04-23 09:00:00",
+            "plan_duration": 1500,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
+
+
+def test_terminal_focus_record_boundary_duration_too_long(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-focus-record-boundary-b-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_FOCUS_RECORD,
+        headers=headers,
+        json={
+            "focus_start": "2026-04-21 00:00:00",
+            "focus_end": "2026-04-23 02:00:00",
+            "plan_duration": 100,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
+
+
+def test_terminal_breath_record_create_and_latest_echo(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-breath-record-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    payload = {
+        "breath_start": "2026-04-23 10:00:00",
+        "breath_end": "2026-04-23 10:08:00",
+        "plan_duration": 480,
+        "is_breath_guide_on": 1,
+        "vibration_on": 1,
+    }
+    r_create = test_client.post(TERMINAL_BREATH_RECORD, headers=headers, json=payload)
+    assert r_create.status_code == 200, r_create.text
+    create_body = r_create.json()
+    _assert_success_envelope(create_body)
+    created = create_body["data"]
+    assert created["real_duration"] == 8 * 60
+    assert created["vibration_on"] == 1
+
+    r_latest = test_client.get(TERMINAL_BREATH_RECORD_LATEST, headers=headers)
+    assert r_latest.status_code == 200, r_latest.text
+    latest_body = r_latest.json()
+    _assert_success_envelope(latest_body)
+    latest = latest_body["data"]
+    assert latest["id"] == created["id"]
+    assert latest["breath_start"] == created["breath_start"]
+    assert latest["breath_end"] == created["breath_end"]
+    assert latest["real_duration"] == created["real_duration"]
+
+
+def test_terminal_breath_record_boundary_end_before_start(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-breath-record-boundary-a-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_BREATH_RECORD,
+        headers=headers,
+        json={
+            "breath_start": "2026-04-23 10:10:00",
+            "breath_end": "2026-04-23 10:00:00",
+            "plan_duration": 600,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
+
+
+def test_terminal_breath_record_boundary_duration_too_long(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-breath-record-boundary-b-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_BREATH_RECORD,
+        headers=headers,
+        json={
+            "breath_start": "2026-04-21 00:00:00",
+            "breath_end": "2026-04-23 02:00:00",
+            "plan_duration": 100,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
+
+
+def test_terminal_meditation_record_create_and_latest_echo(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-meditation-record-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    payload = {
+        "meditation_start": "2026-04-23 06:00:00",
+        "meditation_end": "2026-04-23 06:20:00",
+        "plan_duration": 1200,
+        "is_finished": 1,
+    }
+    r_create = test_client.post(TERMINAL_MEDITATION_RECORD, headers=headers, json=payload)
+    assert r_create.status_code == 200, r_create.text
+    create_body = r_create.json()
+    _assert_success_envelope(create_body)
+    created = create_body["data"]
+    assert created["real_duration"] == 20 * 60
+    assert created["is_finished"] == 1
+
+    r_latest = test_client.get(TERMINAL_MEDITATION_RECORD_LATEST, headers=headers)
+    assert r_latest.status_code == 200, r_latest.text
+    latest_body = r_latest.json()
+    _assert_success_envelope(latest_body)
+    latest = latest_body["data"]
+    assert latest["id"] == created["id"]
+    assert latest["meditation_start"] == created["meditation_start"]
+    assert latest["meditation_end"] == created["meditation_end"]
+    assert latest["real_duration"] == created["real_duration"]
+
+
+def test_terminal_meditation_record_boundary_end_before_start(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-meditation-record-boundary-a-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_MEDITATION_RECORD,
+        headers=headers,
+        json={
+            "meditation_start": "2026-04-23 06:20:00",
+            "meditation_end": "2026-04-23 06:00:00",
+            "plan_duration": 1200,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
+
+
+def test_terminal_meditation_record_boundary_duration_too_long(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-meditation-record-boundary-b-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_MEDITATION_RECORD,
+        headers=headers,
+        json={
+            "meditation_start": "2026-04-21 00:00:00",
+            "meditation_end": "2026-04-23 02:00:00",
+            "plan_duration": 100,
+        },
+    )
+    assert r_create.status_code >= 400
+    body = r_create.json()
+    assert body.get("success") is False
 
 
 def test_terminal_full_flow_login_profile_refresh_logout(test_client: TestClient) -> None:

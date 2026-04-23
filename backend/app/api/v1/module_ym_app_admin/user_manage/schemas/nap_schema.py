@@ -1,0 +1,42 @@
+from datetime import datetime
+
+from pydantic import BaseModel, Field, field_validator
+
+
+class TerminalNapRecordCreateSchema(BaseModel):
+    """终端小憩记录创建入参。"""
+
+    nap_start: datetime = Field(..., description="小憩开始时间")
+    nap_end: datetime = Field(..., description="小憩结束时间")
+    plan_duration: int = Field(default=0, ge=0, le=86400, description="预计时长（秒）")
+    real_duration: int | None = Field(default=None, ge=0, le=86400, description="实际时长（秒）")
+    bg_sound_id: int | None = Field(default=None, ge=1, description="背景声音 ID")
+    alarm_on: int = Field(default=0, description="闹钟开关：0关 1开")
+    alarm_id: int | None = Field(default=None, ge=1, description="闹钟声音 ID")
+    volume: int = Field(default=0, ge=0, le=100, description="音量 0-100")
+    vibration_on: int = Field(default=0, description="震动开关：0关 1开")
+    auto_play: int = Field(default=0, description="自动播放：0关 1开")
+
+    @field_validator("alarm_on", "vibration_on", "auto_play")
+    @classmethod
+    def switch_flag_ok(cls, v: int) -> int:
+        if v not in (0, 1):
+            raise ValueError("开关字段仅支持 0 或 1")
+        return v
+
+
+class TerminalNapRecordOutSchema(BaseModel):
+    """终端小憩记录出参。"""
+
+    id: int = Field(..., description="记录 ID")
+    user_id: int = Field(..., description="用户 ID")
+    nap_start: datetime = Field(..., description="小憩开始时间")
+    nap_end: datetime | None = Field(default=None, description="小憩结束时间")
+    plan_duration: int = Field(default=0, description="预计时长（秒）")
+    real_duration: int = Field(default=0, description="实际时长（秒）")
+    bg_sound_id: int | None = Field(default=None, description="背景声音 ID")
+    alarm_on: int = Field(default=0, description="闹钟开关")
+    alarm_id: int | None = Field(default=None, description="闹钟声音 ID")
+    volume: int = Field(default=0, description="音量")
+    vibration_on: int = Field(default=0, description="震动开关")
+    auto_play: int = Field(default=0, description="自动播放")

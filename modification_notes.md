@@ -145,3 +145,27 @@
   * 新增 nap/focus/breath/meditation 四个能力的独立 `GET+PATCH` 成功链路测试，并补全各自接口常量。
   * 新增四个能力边界测试，覆盖非法开关值与超范围时长/音量校验，统一断言返回 `422`。
   * 执行偏好能力专项回归，9 条用例全部通过。
+
+**[2026-04-23 16:54:07]**
+* Goal: 先用 sleep 打通“触发 -> 落库 -> 查询回显 -> 边界回归”完整样板链路，为其余四个能力提供可复制模板。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/sleep_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/sleep_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/sleep_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/sleep_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/router.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增睡眠记录创建与最近记录查询接口：`POST /terminal/sleep/record`、`GET /terminal/sleep/record/latest`，完成真实打卡写库与回显闭环。
+  * 在睡眠服务中加入核心边界约束：`sleep_end > sleep_start`、单次时长不超过 24 小时、`real_duration` 为空时自动按时间差兜底计算。
+  * 新增三条睡眠链路测试（成功闭环 + 两条边界异常）并回归睡眠偏好测试，专项结果 4 条全通过。
+
+**[2026-04-23 16:57:11]**
+* Goal: 按 sleep 模板继续落地 nap 完整业务闭环，形成第二条可复制的“打卡记录流水线”。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/nap_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/nap_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/nap_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/nap_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/router.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增小憩记录创建与最近记录查询接口：`POST /terminal/nap/record`、`GET /terminal/nap/record/latest`，完成触发写库与回显闭环。
+  * 在小憩服务中加入核心边界约束：`nap_end > nap_start`、单次时长不超过 24 小时、`real_duration` 缺省自动按时间差计算。
+  * 新增三条小憩链路测试（成功闭环 + 两条边界异常）并回归 sleep 样板链路，专项结果 4 条全通过。
+
+**[2026-04-23 17:01:59]**
+* Goal: 继续把 focus/breath/meditation 三个办公室补齐“记录打卡完整闭环”，将五模块样板统一到同一执行标准。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/focus_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/breath_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/meditation_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/focus_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/breath_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/meditation_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/focus_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/breath_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/meditation_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/focus_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/breath_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/meditation_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/router.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 为 focus/breath/meditation 新增记录接口对：`POST /terminal/{module}/record` + `GET /terminal/{module}/record/latest`，完成触发写库与查询回显。
+  * 在三类服务层统一加边界约束：结束时间必须晚于开始时间、单次时长不超过 24 小时、`real_duration` 缺省自动计算。
+  * 新增 6 条成功/边界回归测试（每模块成功闭环 + 边界异常），并联合 sleep/nap/focus/breath/meditation 样板回归，专项结果 9 条全通过。

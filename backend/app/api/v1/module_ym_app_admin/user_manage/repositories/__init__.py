@@ -7,7 +7,12 @@ from .log_repository import (
     UserPlayLogCRUD,
     UserShareLogCRUD,
 )
+from .focus_repository import UserFocusRecordCRUD
+from .breath_repository import UserBreathRecordCRUD
+from .nap_repository import UserNapRecordCRUD
+from .meditation_repository import UserMeditationRecordCRUD
 from .preference_repository import UserPreferenceCRUD
+from .sleep_repository import UserSleepRecordCRUD
 from .user_repository import TerminalUserAdminCRUD, TerminalUserCRUD
 
 __all__ = [
@@ -15,6 +20,11 @@ __all__ = [
     "TerminalUserAdminCRUD",
     "TerminalUserIdentityCRUD",
     "UserPreferenceCRUD",
+    "UserSleepRecordCRUD",
+    "UserNapRecordCRUD",
+    "UserFocusRecordCRUD",
+    "UserBreathRecordCRUD",
+    "UserMeditationRecordCRUD",
     "UserFavoriteCurrentCRUD",
     "UserFavoriteLogCRUD",
     "UserPlayLogCRUD",
