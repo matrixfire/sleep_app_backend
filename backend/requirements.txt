@@ -41,3 +41,4 @@ agno==2.5.8                             # 大模型开发框架
 openai==2.28.0                          # openai 接口
 ruff==0.14.13                           # 代码格式化
 pytest==9.0.2                           # 测试框架
+tencentcloud-sdk-python==3.1.84         # 腾讯云短信 SDK

@@ -184,6 +184,19 @@ class Settings(BaseSettings):
     WECHAT_MINI_CGI_TOKEN_REFRESH_SECONDS: int = 5400
 
     # ================================================= #
+    # ******************* 腾讯云短信配置 ****************** #
+    # ================================================= #
+    TENCENTSMS_ENABLE: bool = False
+    TENCENTSMS_SECRET_ID: str = ""
+    TENCENTSMS_SECRET_KEY: str = ""
+    TENCENTSMS_REGION: str = "ap-guangzhou"
+    TENCENTSMS_ENDPOINT: str = "sms.tencentcloudapi.com"
+    TENCENTSMS_SDK_APP_ID: str = ""
+    TENCENTSMS_TEMPLATE_ID: str = ""
+    TENCENTSMS_SIGN_NAME: str = ""
+    TENCENTSMS_PHONE_COUNTRY_CODE: str = "+86"
+
+    # ================================================= #
     # ******************* AI大模型配置 ****************** #
     # ================================================= #
     OPENAI_BASE_URL: str = ""
