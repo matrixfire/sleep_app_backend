@@ -169,3 +169,11 @@
   * 为 focus/breath/meditation 新增记录接口对：`POST /terminal/{module}/record` + `GET /terminal/{module}/record/latest`，完成触发写库与查询回显。
   * 在三类服务层统一加边界约束：结束时间必须晚于开始时间、单次时长不超过 24 小时、`real_duration` 缺省自动计算。
   * 新增 6 条成功/边界回归测试（每模块成功闭环 + 边界异常），并联合 sleep/nap/focus/breath/meditation 样板回归，专项结果 9 条全通过。
+
+**[2026-04-23 18:26:37]**
+* Goal: 在不变更终端上传路径契约的前提下，按架构护栏将图片上传能力收敛到 `module_common` 服务层并补齐终端侧回归测试。
+* Files Touched: `backend/app/api/v1/module_common/file/service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/client_api.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 在 `module_common/file/service.py` 新增 `upload_image_service`，统一封装图片扩展名校验并复用已有 `upload_service` 存储逻辑。
+  * 保持终端接口路径 `POST /terminal/file/upload` 不变，将控制器实现改为薄代理调用 `FileService.upload_image_service`。
+  * 新增终端上传测试：未鉴权 401、代理调用成功返回、非图片类型拒绝；专项回归 3 条全部通过。

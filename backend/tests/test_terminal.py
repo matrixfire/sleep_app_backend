@@ -60,6 +60,7 @@ TERMINAL_BREATH_RECORD = "/terminal/breath/record"
 TERMINAL_BREATH_RECORD_LATEST = "/terminal/breath/record/latest"
 TERMINAL_MEDITATION_RECORD = "/terminal/meditation/record"
 TERMINAL_MEDITATION_RECORD_LATEST = "/terminal/meditation/record/latest"
+TERMINAL_FILE_UPLOAD = "/terminal/file/upload"
 TERMINAL_ADMIN_USER_LIST = "/terminal/admin/user/list"
 TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
 TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
@@ -149,6 +150,61 @@ def test_terminal_profile_me_unauthorized(test_client: TestClient) -> None:
 def test_terminal_profile_dashboard_unauthorized(test_client: TestClient) -> None:
     r = test_client.get(TERMINAL_PROFILE_DASHBOARD)
     assert r.status_code == 401
+
+
+def test_terminal_file_upload_unauthorized(test_client: TestClient) -> None:
+    r = test_client.post(
+        TERMINAL_FILE_UPLOAD,
+        files={"file": ("avatar.png", b"png-bytes", "image/png")},
+    )
+    assert r.status_code == 401
+
+
+def test_terminal_file_upload_success_uses_common_image_service(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tokens = _login(test_client, f"pytest-upload-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    async def _fake_upload_image_service(*, base_url: str, file, upload_type: str = "local") -> dict:
+        assert file.filename == "avatar.png"
+        assert upload_type == "local"
+        assert base_url
+        return {
+            "file_path": "/tmp/avatar.png",
+            "file_name": "avatar.png",
+            "origin_name": "avatar.png",
+            "file_url": "http://testserver/tmp/avatar.png",
+        }
+
+    monkeypatch.setattr(
+        "app.api.v1.module_common.file.service.FileService.upload_image_service",
+        _fake_upload_image_service,
+    )
+
+    r = test_client.post(
+        TERMINAL_FILE_UPLOAD,
+        headers=headers,
+        files={"file": ("avatar.png", b"fake-png", "image/png")},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    _assert_success_envelope(body)
+    assert body["data"]["origin_name"] == "avatar.png"
+
+
+def test_terminal_file_upload_reject_non_image(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-upload-non-image-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r = test_client.post(
+        TERMINAL_FILE_UPLOAD,
+        headers=headers,
+        files={"file": ("script.py", b"print('x')", "text/plain")},
+    )
+    assert r.status_code >= 400
+    body = r.json()
+    assert body.get("success") is False
+    assert "仅支持上传图片文件" in (body.get("msg") or "")
 
 
 def test_terminal_profile_preference_get_patch_and_admin_reflect(test_client: TestClient) -> None:

@@ -65,7 +65,7 @@ async def terminal_file_upload_controller(
     request: Request,
     auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
 ) -> JSONResponse:
-    result_dict = await FileService.upload_service(base_url=str(request.base_url), file=file)
+    result_dict = await FileService.upload_image_service(base_url=str(request.base_url), file=file)
     log.info(
         "终端用户上传文件成功 terminal_user_id={} data={}",
         auth.user.id if auth.user else None,

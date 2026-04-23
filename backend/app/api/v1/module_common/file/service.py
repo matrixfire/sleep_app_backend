@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from fastapi import UploadFile
 
@@ -10,6 +11,8 @@ from app.utils.upload_util import UploadUtil
 
 
 class FileService:
+    IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".ico"}
+
     """
     文件管理服务层
     """
@@ -45,6 +48,24 @@ class FileService:
             origin_name=file.filename,
             file_url=f"{file_url}",
         ).model_dump()
+
+    @classmethod
+    async def upload_image_service(
+        cls, base_url: str, file: UploadFile, upload_type: str = "local"
+    ) -> dict:
+        """
+        上传图片（终端侧默认能力）。
+
+        仅允许常见图片扩展名，底层存储复用 upload_service。
+        """
+        if not file or not file.filename:
+            raise CustomException(msg="请选择要上传的文件")
+
+        ext = Path(file.filename).suffix.lower()
+        if ext not in cls.IMAGE_EXTENSIONS:
+            raise CustomException(msg="仅支持上传图片文件")
+
+        return await cls.upload_service(base_url=base_url, file=file, upload_type=upload_type)
 
     @staticmethod
     def _validate_download_path(file_path: str) -> str:
