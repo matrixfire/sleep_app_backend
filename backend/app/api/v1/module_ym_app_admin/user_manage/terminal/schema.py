@@ -98,6 +98,108 @@ class TerminalProfileUpdateSchema(BaseModel):
         return v
 
 
+class TerminalPreferenceOutSchema(BaseModel):
+    """终端用户首页空间偏好（v0.1）。"""
+
+    pref_sound_id: int | None = Field(default=None, description="偏好声音 ID")
+    is_sleep_on: int = Field(default=1, description="睡眠开关：0关 1开")
+    is_nap_on: int = Field(default=1, description="小憩开关：0关 1开")
+    is_focus_on: int = Field(default=1, description="专注开关：0关 1开")
+    is_breath_on: int = Field(default=1, description="呼吸开关：0关 1开")
+    is_meditation_on: int = Field(default=1, description="冥想开关：0关 1开")
+    is_mix_play_on: int = Field(default=1, description="与其他音乐同时播放开关：0关 1开")
+    sleep_volume: int | None = Field(default=None, description="睡眠音量 0-100")
+    sleep_alarm_url: str | None = Field(default=None, description="睡眠闹铃音频地址")
+    sleep_alarm_bg: str | None = Field(default=None, description="睡眠闹铃背景图")
+    sleep_wake_url: str | None = Field(default=None, description="睡眠唤醒音频地址")
+    sleep_wake_bg: str | None = Field(default=None, description="睡眠唤醒背景图")
+    sleep_sound_url: str | None = Field(default=None, description="睡眠声音地址")
+    sleep_sound_bg: str | None = Field(default=None, description="睡眠声音背景图")
+    is_sleep_vibrate_on: int = Field(default=0, description="睡眠震动开关：0关 1开")
+    is_sleep_auto_play: int = Field(default=0, description="睡眠自动播放开关：0关 1开")
+    nap_volume: int | None = Field(default=None, description="小憩音量 0-100")
+    nap_alarm_url: str | None = Field(default=None, description="小憩闹铃音频地址")
+    nap_alarm_bg: str | None = Field(default=None, description="小憩闹铃背景图")
+    nap_sound_url: str | None = Field(default=None, description="小憩声音地址")
+    nap_sound_bg: str | None = Field(default=None, description="小憩声音背景图")
+    is_nap_vibrate_on: int = Field(default=0, description="小憩震动开关：0关 1开")
+    is_nap_auto_play: int = Field(default=0, description="小憩自动播放开关：0关 1开")
+    focus_duration: int | None = Field(default=None, description="专注时长（分钟）")
+    focus_tag_ids: str | None = Field(default=None, description="专注标签 ID（逗号分隔）")
+    breath_duration: int | None = Field(default=None, description="呼吸时长（分钟）")
+    focus_mode: str | None = Field(default=None, description="专注模式")
+    focus_music_url: str | None = Field(default=None, description="专注音乐地址")
+    focus_music_bg: str | None = Field(default=None, description="专注音乐背景图")
+    tomato_short_rest: int | None = Field(default=None, description="番茄短休息（分钟）")
+    tomato_long_rest: int | None = Field(default=None, description="番茄长休息（分钟）")
+    is_breath_sound_on: int = Field(default=1, description="呼吸声音开关：0关 1开")
+    is_breath_vibrate_on: int = Field(default=0, description="呼吸震动开关：0关 1开")
+    breath_sound_url: str | None = Field(default=None, description="呼吸声音地址")
+    breath_sound_bg: str | None = Field(default=None, description="呼吸声音背景图")
+
+
+class TerminalPreferenceUpdateSchema(BaseModel):
+    """终端用户首页空间偏好更新（v0.1）。"""
+
+    pref_sound_id: int | None = Field(default=None, ge=1, description="偏好声音 ID")
+    is_sleep_on: int | None = Field(default=None, description="睡眠开关：0关 1开")
+    is_nap_on: int | None = Field(default=None, description="小憩开关：0关 1开")
+    is_focus_on: int | None = Field(default=None, description="专注开关：0关 1开")
+    is_breath_on: int | None = Field(default=None, description="呼吸开关：0关 1开")
+    is_meditation_on: int | None = Field(default=None, description="冥想开关：0关 1开")
+    is_mix_play_on: int | None = Field(default=None, description="与其他音乐同时播放开关：0关 1开")
+    sleep_volume: int | None = Field(default=None, ge=0, le=100, description="睡眠音量 0-100")
+    sleep_alarm_url: str | None = Field(default=None, max_length=255, description="睡眠闹铃音频地址")
+    sleep_alarm_bg: str | None = Field(default=None, max_length=255, description="睡眠闹铃背景图")
+    sleep_wake_url: str | None = Field(default=None, max_length=255, description="睡眠唤醒音频地址")
+    sleep_wake_bg: str | None = Field(default=None, max_length=255, description="睡眠唤醒背景图")
+    sleep_sound_url: str | None = Field(default=None, max_length=255, description="睡眠声音地址")
+    sleep_sound_bg: str | None = Field(default=None, max_length=255, description="睡眠声音背景图")
+    is_sleep_vibrate_on: int | None = Field(default=None, description="睡眠震动开关：0关 1开")
+    is_sleep_auto_play: int | None = Field(default=None, description="睡眠自动播放开关：0关 1开")
+    nap_volume: int | None = Field(default=None, ge=0, le=100, description="小憩音量 0-100")
+    nap_alarm_url: str | None = Field(default=None, max_length=255, description="小憩闹铃音频地址")
+    nap_alarm_bg: str | None = Field(default=None, max_length=255, description="小憩闹铃背景图")
+    nap_sound_url: str | None = Field(default=None, max_length=255, description="小憩声音地址")
+    nap_sound_bg: str | None = Field(default=None, max_length=255, description="小憩声音背景图")
+    is_nap_vibrate_on: int | None = Field(default=None, description="小憩震动开关：0关 1开")
+    is_nap_auto_play: int | None = Field(default=None, description="小憩自动播放开关：0关 1开")
+    focus_duration: int | None = Field(default=None, ge=1, le=1440, description="专注时长（分钟）")
+    focus_tag_ids: str | None = Field(default=None, max_length=255, description="专注标签 ID（逗号分隔）")
+    breath_duration: int | None = Field(default=None, ge=1, le=1440, description="呼吸时长（分钟）")
+    focus_mode: str | None = Field(default=None, max_length=32, description="专注模式")
+    focus_music_url: str | None = Field(default=None, max_length=255, description="专注音乐地址")
+    focus_music_bg: str | None = Field(default=None, max_length=255, description="专注音乐背景图")
+    tomato_short_rest: int | None = Field(default=None, ge=1, le=240, description="番茄短休息（分钟）")
+    tomato_long_rest: int | None = Field(default=None, ge=1, le=240, description="番茄长休息（分钟）")
+    is_breath_sound_on: int | None = Field(default=None, description="呼吸声音开关：0关 1开")
+    is_breath_vibrate_on: int | None = Field(default=None, description="呼吸震动开关：0关 1开")
+    breath_sound_url: str | None = Field(default=None, max_length=255, description="呼吸声音地址")
+    breath_sound_bg: str | None = Field(default=None, max_length=255, description="呼吸声音背景图")
+
+    @field_validator(
+        "is_sleep_on",
+        "is_nap_on",
+        "is_focus_on",
+        "is_breath_on",
+        "is_meditation_on",
+        "is_mix_play_on",
+        "is_sleep_vibrate_on",
+        "is_sleep_auto_play",
+        "is_nap_vibrate_on",
+        "is_nap_auto_play",
+        "is_breath_sound_on",
+        "is_breath_vibrate_on",
+    )
+    @classmethod
+    def switch_flag_ok(cls, v: int | None) -> int | None:
+        if v is None:
+            return v
+        if v not in (0, 1):
+            raise ValueError("开关字段仅支持 0 或 1")
+        return v
+
+
 class TerminalDashboardHeaderSchema(BaseModel):
     """终端首页统计：用户头部信息。"""
 

@@ -107,3 +107,18 @@
   * 将 identity provider 注册改为按需加载（lazy import），仅在 `resolve_identity("sms", ...)` 时加载 `sms_provider` 与腾讯云 SDK。
   * 清理 providers 包级预加载导入，避免通过 `providers.__init__` 间接提前加载 SMS provider。
   * 保持现有 provider 行为不变，消除非 SMS 流程（如注销/详情/列表）对腾讯云依赖的启动时耦合。
+
+**[2026-04-23 16:13:39]**
+* Goal: 启动 `#188` 首轮落地，补齐终端首页空间偏好设置（v0.1）读写闭环，并验证对运营详情聚合的联动可见性。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/profile_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/preference_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/client_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/profile_schema.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增 `GET/PATCH /terminal/profile/preference`，支持当前用户读取与更新首页空间偏好（开关、音量、时长、偏好声音等）。
+  * 在 `profile_service` 增加偏好记录自动创建与更新逻辑，确保历史无偏好数据用户也可直接读写。
+  * 新增回归测试覆盖偏好读写与运营端详情联动校验，并回归关键认证链路测试，确保 `#108` 变更未回退。
+
+**[2026-04-23 16:17:35]**
+* Goal: 将 `#188` 偏好接口升级为模板级标准，补齐 alarm/wake/bg 等字段白名单并固化边界校验。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 扩展偏好出参与更新模型字段，新增睡眠/小憩/专注/呼吸的音频 URL、背景图、开关和标签等字段，形成可复用的“全量偏好 PATCH 白名单”。
+  * 新增偏好边界校验测试：开关仅允许 `0/1`、音量范围 `0-100`、URL 长度上限 `255`，防止脏数据写入。

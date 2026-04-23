@@ -19,6 +19,8 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalBrowseLogTriggerSchema,
     TerminalDashboardOutSchema,
     TerminalFavoriteLogTriggerSchema,
+    TerminalPreferenceOutSchema,
+    TerminalPreferenceUpdateSchema,
     TerminalPlayLogTriggerSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
@@ -231,6 +233,31 @@ async def terminal_profile_me_patch_controller(
     body: TerminalProfileUpdateSchema,
 ) -> JSONResponse:
     data = await TerminalUserProfileService.update_profile_service(auth=auth, data=body)
+    return SuccessResponse(data=data, msg="更新成功")
+
+
+@TerminalProfileRouter.get(
+    "/preference",
+    summary="当前终端用户首页空间偏好",
+    response_model=ResponseSchema[TerminalPreferenceOutSchema],
+)
+async def terminal_profile_preference_get_controller(
+    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
+) -> JSONResponse:
+    data = await TerminalUserProfileService.get_preference_service(auth=auth)
+    return SuccessResponse(data=data, msg="查询成功")
+
+
+@TerminalProfileRouter.patch(
+    "/preference",
+    summary="更新当前终端用户首页空间偏好",
+    response_model=ResponseSchema[TerminalPreferenceOutSchema],
+)
+async def terminal_profile_preference_patch_controller(
+    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
+    body: TerminalPreferenceUpdateSchema,
+) -> JSONResponse:
+    data = await TerminalUserProfileService.update_preference_service(auth=auth, data=body)
     return SuccessResponse(data=data, msg="更新成功")
 
 

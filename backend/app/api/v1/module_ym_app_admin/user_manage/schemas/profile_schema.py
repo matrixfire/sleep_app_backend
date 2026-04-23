@@ -6,6 +6,8 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalDashboardMeditationCardSchema,
     TerminalDashboardOutSchema,
     TerminalDashboardSleepCardSchema,
+    TerminalPreferenceOutSchema,
+    TerminalPreferenceUpdateSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
 )
@@ -18,4 +20,6 @@ __all__ = [
     "TerminalDashboardMeditationCardSchema",
     "TerminalDashboardFocusCardSchema",
     "TerminalDashboardOutSchema",
+    "TerminalPreferenceOutSchema",
+    "TerminalPreferenceUpdateSchema",
 ]

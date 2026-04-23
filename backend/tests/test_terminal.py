@@ -44,6 +44,7 @@ TERMINAL_CANCEL = "/terminal/auth/cancel"
 TERMINAL_PHONE_BIND = "/terminal/auth/phone/bind"
 TERMINAL_PROFILE_ME = "/terminal/profile/me"
 TERMINAL_PROFILE_DASHBOARD = "/terminal/profile/dashboard"
+TERMINAL_PROFILE_PREFERENCE = "/terminal/profile/preference"
 TERMINAL_ADMIN_USER_LIST = "/terminal/admin/user/list"
 TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
 TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
@@ -133,6 +134,131 @@ def test_terminal_profile_me_unauthorized(test_client: TestClient) -> None:
 def test_terminal_profile_dashboard_unauthorized(test_client: TestClient) -> None:
     r = test_client.get(TERMINAL_PROFILE_DASHBOARD)
     assert r.status_code == 401
+
+
+def test_terminal_profile_preference_get_patch_and_admin_reflect(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    tokens = _login(test_client, f"pytest-pref-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    r_get = test_client.get(TERMINAL_PROFILE_PREFERENCE, headers=headers)
+    assert r_get.status_code == 200, r_get.text
+    get_body = r_get.json()
+    _assert_success_envelope(get_body)
+    pref = get_body["data"]
+    for key in (
+        "pref_sound_id",
+        "is_sleep_on",
+        "is_nap_on",
+        "is_focus_on",
+        "is_breath_on",
+        "is_meditation_on",
+        "is_mix_play_on",
+        "sleep_volume",
+        "nap_volume",
+        "sleep_alarm_url",
+        "sleep_wake_url",
+        "nap_alarm_url",
+        "focus_music_url",
+        "breath_sound_url",
+    ):
+        assert key in pref
+
+    patch_payload = {
+        "pref_sound_id": 123,
+        "is_sleep_on": 0,
+        "is_nap_on": 1,
+        "is_focus_on": 1,
+        "is_breath_on": 0,
+        "is_meditation_on": 1,
+        "is_mix_play_on": 0,
+        "sleep_volume": 40,
+        "sleep_alarm_url": "https://cdn.example.com/sleep-alarm.mp3",
+        "sleep_wake_url": "https://cdn.example.com/sleep-wake.mp3",
+        "sleep_alarm_bg": "https://cdn.example.com/sleep-alarm-bg.png",
+        "is_sleep_vibrate_on": 1,
+        "is_sleep_auto_play": 1,
+        "nap_volume": 60,
+        "nap_alarm_url": "https://cdn.example.com/nap-alarm.mp3",
+        "nap_sound_url": "https://cdn.example.com/nap-sound.mp3",
+        "is_nap_vibrate_on": 1,
+        "is_nap_auto_play": 0,
+        "focus_duration": 30,
+        "focus_tag_ids": "1,2,3",
+        "focus_music_url": "https://cdn.example.com/focus.mp3",
+        "breath_duration": 12,
+        "is_breath_sound_on": 1,
+        "is_breath_vibrate_on": 1,
+        "breath_sound_url": "https://cdn.example.com/breath.mp3",
+    }
+    r_patch = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE,
+        headers=headers,
+        json=patch_payload,
+    )
+    assert r_patch.status_code == 200, r_patch.text
+    patch_body = r_patch.json()
+    _assert_success_envelope(patch_body)
+    for key, value in patch_payload.items():
+        assert patch_body["data"][key] == value
+
+    profile = test_client.get(TERMINAL_PROFILE_ME, headers=headers)
+    assert profile.status_code == 200, profile.text
+    profile_body = profile.json()
+    _assert_success_envelope(profile_body)
+    terminal_user_id = profile_body["data"]["id"]
+
+    detail = test_client.get(
+        f"{TERMINAL_ADMIN_USER_DETAIL}/{terminal_user_id}",
+        headers=_auth_headers(admin_token),
+    )
+    assert detail.status_code == 200, detail.text
+    detail_body = detail.json()
+    _assert_success_envelope(detail_body)
+    homepage = detail_body["data"]["homepage_preference"]
+    assert homepage["selected_sound_id"] == 123
+    assert homepage["sleep_enabled"] is False
+    assert homepage["nap_enabled"] is True
+    assert homepage["mix_play_enabled"] is False
+
+    usage = detail_body["data"]["function_usage"]
+    assert usage["sleep"]["alarm_url"] == "https://cdn.example.com/sleep-alarm.mp3"
+    assert usage["sleep"]["wake_url"] == "https://cdn.example.com/sleep-wake.mp3"
+    assert usage["sleep"]["vibration_enabled"] is True
+    assert usage["nap"]["alarm_url"] == "https://cdn.example.com/nap-alarm.mp3"
+    assert usage["nap"]["sound_url"] == "https://cdn.example.com/nap-sound.mp3"
+    assert usage["focus"]["music_url"] == "https://cdn.example.com/focus.mp3"
+    assert usage["breath"]["sound_url"] == "https://cdn.example.com/breath.mp3"
+    assert usage["breath"]["vibration_enabled"] is True
+
+
+def test_terminal_profile_preference_patch_boundary_validation(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-boundary-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    # 开关字段只能是 0/1
+    r_flag = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE,
+        headers=headers,
+        json={"is_sleep_on": 2},
+    )
+    assert r_flag.status_code == 422
+
+    # 音量超范围
+    r_volume = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE,
+        headers=headers,
+        json={"sleep_volume": 101},
+    )
+    assert r_volume.status_code == 422
+
+    # URL 超长（255）
+    r_url = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE,
+        headers=headers,
+        json={"sleep_alarm_url": "x" * 300},
+    )
+    assert r_url.status_code == 422
 
 
 def test_terminal_full_flow_login_profile_refresh_logout(test_client: TestClient) -> None:
