@@ -37,6 +37,9 @@ from app.api.v1.module_ym_app_admin.user_manage.services.profile_service import 
     TerminalPhoneBindPlaceholder,
     TerminalUserProfileService,
 )
+from app.api.v1.module_ym_app_admin.user_manage.services.preference_service import (
+    TerminalPreferenceService,
+)
 from app.api.v1.module_ym_app_admin.user_manage.services.user_log_trigger_service import (
     TerminalUserLogTriggerService,
 )
@@ -244,7 +247,7 @@ async def terminal_profile_me_patch_controller(
 async def terminal_profile_preference_get_controller(
     auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
 ) -> JSONResponse:
-    data = await TerminalUserProfileService.get_preference_service(auth=auth)
+    data = await TerminalPreferenceService.get_preference_service(auth=auth)
     return SuccessResponse(data=data, msg="查询成功")
 
 
@@ -257,7 +260,7 @@ async def terminal_profile_preference_patch_controller(
     auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
     body: TerminalPreferenceUpdateSchema,
 ) -> JSONResponse:
-    data = await TerminalUserProfileService.update_preference_service(auth=auth, data=body)
+    data = await TerminalPreferenceService.update_preference_service(auth=auth, data=body)
     return SuccessResponse(data=data, msg="更新成功")
 
 

@@ -2,14 +2,13 @@ from datetime import datetime
 
 from sqlalchemy import func, select
 
-from app.api.v1.module_system.auth.schema import AuthSchema
-from app.api.v1.module_ym_app_admin.user_manage.repositories.preference_repository import (
-    UserPreferenceCRUD,
-)
 from app.api.v1.module_ym_app_admin.user_manage.models.record import (
     UserFocusRecordModel,
     UserMeditationRecordModel,
     UserSleepRecordModel,
+)
+from app.api.v1.module_ym_app_admin.user_manage.services.preference_service import (
+    TerminalPreferenceService,
 )
 from app.api.v1.module_ym_app_admin.user_manage.repositories.user_repository import (
     TerminalUserCRUD,
@@ -141,27 +140,9 @@ class TerminalUserProfileService:
         user = await TerminalUserCRUD(auth).update(id=auth.user.id, data=data)
         return TerminalProfileOutSchema.model_validate(user).model_dump(mode="json")
 
-    @staticmethod
-    def _to_auth_schema(auth: TerminalAuthSchema) -> AuthSchema:
-        return AuthSchema(db=auth.db, user=None, check_data_scope=False)
-
-    @classmethod
-    async def _ensure_preference_row(cls, *, auth: TerminalAuthSchema):
-        assert auth.user is not None
-        pref_crud = UserPreferenceCRUD(cls._to_auth_schema(auth))
-        pref = await pref_crud.get_by_user_id_crud(auth.user.id)
-        if pref:
-            return pref
-        return await pref_crud.create_by_user_id_crud(auth.user.id)
-
     @classmethod
     async def get_preference_service(cls, *, auth: TerminalAuthSchema) -> dict:
-        if not auth.user:
-            raise CustomException(msg="用户未登录", code=10401, status_code=401)
-        pref = await cls._ensure_preference_row(auth=auth)
-        return TerminalPreferenceOutSchema.model_validate(pref, from_attributes=True).model_dump(
-            mode="json"
-        )
+        return await TerminalPreferenceService.get_preference_service(auth=auth)
 
     @classmethod
     async def update_preference_service(
@@ -170,14 +151,7 @@ class TerminalUserProfileService:
         auth: TerminalAuthSchema,
         data: TerminalPreferenceUpdateSchema,
     ) -> dict:
-        if not auth.user:
-            raise CustomException(msg="用户未登录", code=10401, status_code=401)
-        payload = data.model_dump(exclude_unset=True)
-        pref_crud = UserPreferenceCRUD(cls._to_auth_schema(auth))
-        pref = await pref_crud.update_by_user_id_crud(auth.user.id, payload)
-        return TerminalPreferenceOutSchema.model_validate(pref, from_attributes=True).model_dump(
-            mode="json"
-        )
+        return await TerminalPreferenceService.update_preference_service(auth=auth, data=data)
 
 
 class TerminalPhoneBindPlaceholder:

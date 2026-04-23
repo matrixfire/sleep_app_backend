@@ -122,3 +122,26 @@
 * Action:
   * 扩展偏好出参与更新模型字段，新增睡眠/小憩/专注/呼吸的音频 URL、背景图、开关和标签等字段，形成可复用的“全量偏好 PATCH 白名单”。
   * 新增偏好边界校验测试：开关仅允许 `0/1`、音量范围 `0-100`、URL 长度上限 `255`，防止脏数据写入。
+
+**[2026-04-23 16:33:26]**
+* Goal: 将 Phase 3 的模块隔离共识固化为可执行契约，避免 `user_manage` 后续臃肿失控。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/PHASE0_CONTRACT.md`, `modification_notes.md`
+* Action:
+  * 在 `PHASE0_CONTRACT.md` 新增 Phase 3 模块化护栏，明确 sleep/nap/focus/breath/meditation 必须独立 API 与 Service 文件。
+  * 新增“分家触发器”量化规则（表数、接口数、流程复杂度、权限/发布独立性），并约定满足任意 2 条立即拆分子模块。
+
+**[2026-04-23 16:39:41]**
+* Goal: 按契约把偏好能力拆为可并行开发模板，实现五大能力的 API/Service 物理隔离且保持旧接口兼容。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/services/preference_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/sleep_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/nap_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/focus_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/breath_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/meditation_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/profile_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/sleep_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/nap_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/focus_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/breath_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/meditation_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/client_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/router.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增五个能力独立服务与五个能力独立路由（sleep/nap/focus/breath/meditation），并在总路由中注册，形成“可并行切片”骨架。
+  * 引入 `TerminalPreferenceService` 作为聚合编排层，旧 `/terminal/profile/preference` 仍保持兼容，同时新增能力级偏好接口（如 `/terminal/profile/preference/sleep`）。
+  * 新增睡眠偏好独立接口测试并回归原偏好测试，验证拆分后功能稳定（3 条用例通过）。
+
+**[2026-04-23 16:43:29]**
+* Goal: 补齐五大能力独立偏好接口的防爆测试护栏，确保模板可安全复用到 Phase 3 并行开发。
+* Files Touched: `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增 nap/focus/breath/meditation 四个能力的独立 `GET+PATCH` 成功链路测试，并补全各自接口常量。
+  * 新增四个能力边界测试，覆盖非法开关值与超范围时长/音量校验，统一断言返回 `422`。
+  * 执行偏好能力专项回归，9 条用例全部通过。

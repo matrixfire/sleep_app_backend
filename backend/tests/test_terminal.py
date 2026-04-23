@@ -45,6 +45,11 @@ TERMINAL_PHONE_BIND = "/terminal/auth/phone/bind"
 TERMINAL_PROFILE_ME = "/terminal/profile/me"
 TERMINAL_PROFILE_DASHBOARD = "/terminal/profile/dashboard"
 TERMINAL_PROFILE_PREFERENCE = "/terminal/profile/preference"
+TERMINAL_PROFILE_PREFERENCE_SLEEP = "/terminal/profile/preference/sleep"
+TERMINAL_PROFILE_PREFERENCE_NAP = "/terminal/profile/preference/nap"
+TERMINAL_PROFILE_PREFERENCE_FOCUS = "/terminal/profile/preference/focus"
+TERMINAL_PROFILE_PREFERENCE_BREATH = "/terminal/profile/preference/breath"
+TERMINAL_PROFILE_PREFERENCE_MEDITATION = "/terminal/profile/preference/meditation"
 TERMINAL_ADMIN_USER_LIST = "/terminal/admin/user/list"
 TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
 TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
@@ -259,6 +264,189 @@ def test_terminal_profile_preference_patch_boundary_validation(test_client: Test
         json={"sleep_alarm_url": "x" * 300},
     )
     assert r_url.status_code == 422
+
+
+def test_terminal_profile_sleep_preference_get_patch(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-sleep-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    r_get = test_client.get(TERMINAL_PROFILE_PREFERENCE_SLEEP, headers=headers)
+    assert r_get.status_code == 200, r_get.text
+    get_body = r_get.json()
+    _assert_success_envelope(get_body)
+    assert "sleep_alarm_url" in get_body["data"]
+    assert "is_sleep_on" in get_body["data"]
+
+    r_patch = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE_SLEEP,
+        headers=headers,
+        json={
+            "is_sleep_on": 0,
+            "sleep_volume": 30,
+            "sleep_alarm_url": "https://cdn.example.com/sleep-a.mp3",
+        },
+    )
+    assert r_patch.status_code == 200, r_patch.text
+    patch_body = r_patch.json()
+    _assert_success_envelope(patch_body)
+    assert patch_body["data"]["is_sleep_on"] == 0
+    assert patch_body["data"]["sleep_volume"] == 30
+    assert patch_body["data"]["sleep_alarm_url"] == "https://cdn.example.com/sleep-a.mp3"
+
+
+def test_terminal_profile_nap_preference_get_patch(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-nap-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    r_get = test_client.get(TERMINAL_PROFILE_PREFERENCE_NAP, headers=headers)
+    assert r_get.status_code == 200, r_get.text
+    get_body = r_get.json()
+    _assert_success_envelope(get_body)
+    assert "nap_alarm_url" in get_body["data"]
+    assert "is_nap_on" in get_body["data"]
+
+    r_patch = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE_NAP,
+        headers=headers,
+        json={
+            "is_nap_on": 1,
+            "nap_volume": 35,
+            "nap_alarm_url": "https://cdn.example.com/nap-a.mp3",
+            "nap_sound_url": "https://cdn.example.com/nap-s.mp3",
+            "is_nap_vibrate_on": 1,
+        },
+    )
+    assert r_patch.status_code == 200, r_patch.text
+    patch_body = r_patch.json()
+    _assert_success_envelope(patch_body)
+    assert patch_body["data"]["is_nap_on"] == 1
+    assert patch_body["data"]["nap_volume"] == 35
+    assert patch_body["data"]["nap_alarm_url"] == "https://cdn.example.com/nap-a.mp3"
+
+
+def test_terminal_profile_focus_preference_get_patch(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-focus-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    r_get = test_client.get(TERMINAL_PROFILE_PREFERENCE_FOCUS, headers=headers)
+    assert r_get.status_code == 200, r_get.text
+    get_body = r_get.json()
+    _assert_success_envelope(get_body)
+    assert "focus_duration" in get_body["data"]
+    assert "is_focus_on" in get_body["data"]
+
+    r_patch = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE_FOCUS,
+        headers=headers,
+        json={
+            "is_focus_on": 1,
+            "focus_duration": 45,
+            "focus_tag_ids": "10,11",
+            "focus_mode": "tomato",
+            "focus_music_url": "https://cdn.example.com/focus-a.mp3",
+            "tomato_short_rest": 5,
+            "tomato_long_rest": 15,
+        },
+    )
+    assert r_patch.status_code == 200, r_patch.text
+    patch_body = r_patch.json()
+    _assert_success_envelope(patch_body)
+    assert patch_body["data"]["focus_duration"] == 45
+    assert patch_body["data"]["focus_mode"] == "tomato"
+
+
+def test_terminal_profile_breath_preference_get_patch(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-breath-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    r_get = test_client.get(TERMINAL_PROFILE_PREFERENCE_BREATH, headers=headers)
+    assert r_get.status_code == 200, r_get.text
+    get_body = r_get.json()
+    _assert_success_envelope(get_body)
+    assert "breath_duration" in get_body["data"]
+    assert "is_breath_on" in get_body["data"]
+
+    r_patch = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE_BREATH,
+        headers=headers,
+        json={
+            "is_breath_on": 1,
+            "breath_duration": 10,
+            "is_breath_sound_on": 1,
+            "is_breath_vibrate_on": 1,
+            "breath_sound_url": "https://cdn.example.com/breath-a.mp3",
+        },
+    )
+    assert r_patch.status_code == 200, r_patch.text
+    patch_body = r_patch.json()
+    _assert_success_envelope(patch_body)
+    assert patch_body["data"]["breath_duration"] == 10
+    assert patch_body["data"]["is_breath_vibrate_on"] == 1
+
+
+def test_terminal_profile_meditation_preference_get_patch(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-meditation-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    r_get = test_client.get(TERMINAL_PROFILE_PREFERENCE_MEDITATION, headers=headers)
+    assert r_get.status_code == 200, r_get.text
+    get_body = r_get.json()
+    _assert_success_envelope(get_body)
+    assert "is_meditation_on" in get_body["data"]
+
+    r_patch = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE_MEDITATION,
+        headers=headers,
+        json={"is_meditation_on": 0},
+    )
+    assert r_patch.status_code == 200, r_patch.text
+    patch_body = r_patch.json()
+    _assert_success_envelope(patch_body)
+    assert patch_body["data"]["is_meditation_on"] == 0
+
+
+def test_terminal_profile_nap_preference_boundary_validation(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-nap-boundary-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_bad_volume = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE_NAP,
+        headers=headers,
+        json={"nap_volume": 101},
+    )
+    assert r_bad_volume.status_code == 422
+
+
+def test_terminal_profile_focus_preference_boundary_validation(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-focus-boundary-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_bad_duration = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE_FOCUS,
+        headers=headers,
+        json={"focus_duration": 0},
+    )
+    assert r_bad_duration.status_code == 422
+
+
+def test_terminal_profile_breath_preference_boundary_validation(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-breath-boundary-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_bad_flag = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE_BREATH,
+        headers=headers,
+        json={"is_breath_sound_on": 2},
+    )
+    assert r_bad_flag.status_code == 422
+
+
+def test_terminal_profile_meditation_preference_boundary_validation(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-pref-meditation-boundary-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_bad_flag = test_client.patch(
+        TERMINAL_PROFILE_PREFERENCE_MEDITATION,
+        headers=headers,
+        json={"is_meditation_on": 3},
+    )
+    assert r_bad_flag.status_code == 422
 
 
 def test_terminal_full_flow_login_profile_refresh_logout(test_client: TestClient) -> None:
