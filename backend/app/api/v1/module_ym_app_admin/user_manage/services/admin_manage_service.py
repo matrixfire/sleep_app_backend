@@ -11,6 +11,9 @@ from app.api.v1.module_ym_app_admin.user_manage.domain.terminal_presence import 
     batch_terminal_users_online,
     snapshot_online_terminal_user_ids,
 )
+from app.api.v1.module_ym_app_admin.user_manage.services.dashboard_stats_service import (
+    TerminalDashboardStatsService,
+)
 from app.api.v1.module_ym_app_admin.user_manage.repositories.preference_repository import (
     UserPreferenceCRUD,
 )
@@ -21,6 +24,7 @@ from app.api.v1.module_ym_app_admin.user_manage.models.user import TerminalUserM
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalUserAdminOutSchema,
     TerminalUserAdminUpdateSchema,
+    TerminalDashboardOutSchema,
     TerminalUserDetailBasicInfoSchema,
     TerminalUserDetailBreathUsageSchema,
     TerminalUserDetailFocusUsageSchema,
@@ -248,6 +252,14 @@ class TerminalUserManageService:
         if not user:
             raise CustomException(msg="终端用户不存在")
         return await cls._build_terminal_user_detail(auth=auth, redis=redis, user=user)
+
+    @classmethod
+    async def get_terminal_user_dashboard_service(cls, *, auth: AuthSchema, id: int) -> dict:
+        user = await TerminalUserAdminCRUD(auth).get_by_id_crud(id=id)
+        if not user:
+            raise CustomException(msg="终端用户不存在")
+        dashboard = await TerminalDashboardStatsService.build_dashboard_for_user(db=auth.db, user=user)
+        return TerminalDashboardOutSchema.model_validate(dashboard).model_dump(mode="json")
 
     @classmethod
     async def update_terminal_user_service(

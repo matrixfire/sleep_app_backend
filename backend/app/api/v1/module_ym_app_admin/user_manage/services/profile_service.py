@@ -1,11 +1,5 @@
-from datetime import datetime
-
-from sqlalchemy import func, select
-
-from app.api.v1.module_ym_app_admin.user_manage.models.record import (
-    UserFocusRecordModel,
-    UserMeditationRecordModel,
-    UserSleepRecordModel,
+from app.api.v1.module_ym_app_admin.user_manage.services.dashboard_stats_service import (
+    TerminalDashboardStatsService,
 )
 from app.api.v1.module_ym_app_admin.user_manage.services.preference_service import (
     TerminalPreferenceService,
@@ -15,12 +9,6 @@ from app.api.v1.module_ym_app_admin.user_manage.repositories.user_repository imp
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
-    TerminalDashboardFocusCardSchema,
-    TerminalDashboardHeaderSchema,
-    TerminalDashboardMeditationCardSchema,
-    TerminalDashboardOutSchema,
-    TerminalDashboardSleepCardSchema,
-    TerminalPreferenceOutSchema,
     TerminalPreferenceUpdateSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
@@ -31,95 +19,11 @@ from app.core.exceptions import CustomException
 class TerminalUserProfileService:
     """终端用户资料（仅本人）"""
 
-    @staticmethod
-    def _minutes(seconds: int | None) -> int:
-        if not seconds or seconds <= 0:
-            return 0
-        return int(round(seconds / 60))
-
-    @classmethod
-    async def _sleep_card(cls, *, auth: TerminalAuthSchema) -> TerminalDashboardSleepCardSchema:
-        assert auth.user is not None
-        stmt = select(
-            func.coalesce(func.sum(UserSleepRecordModel.real_duration), 0),
-            func.coalesce(func.avg(UserSleepRecordModel.real_duration), 0),
-            func.coalesce(func.avg(UserSleepRecordModel.score), 0),
-        ).where(UserSleepRecordModel.user_id == auth.user.id)
-        total_seconds, avg_seconds, avg_score = (await auth.db.execute(stmt)).one()
-        return TerminalDashboardSleepCardSchema(
-            avg_minutes=cls._minutes(int(avg_seconds or 0)),
-            avg_quality=int(round(float(avg_score or 0))),
-            total_minutes=cls._minutes(int(total_seconds or 0)),
-        )
-
-    @classmethod
-    async def _duration_card(
-        cls,
-        *,
-        auth: TerminalAuthSchema,
-        model,
-        start_field,
-    ) -> tuple[int, int, int]:
-        assert auth.user is not None
-        duration_stmt = select(
-            func.coalesce(func.sum(model.real_duration), 0),
-            func.coalesce(func.avg(model.real_duration), 0),
-            func.count(model.id),
-        ).where(model.user_id == auth.user.id)
-        total_seconds, avg_seconds, total_count = (await auth.db.execute(duration_stmt)).one()
-
-        active_days_stmt = select(func.count(func.distinct(func.date(start_field)))).where(
-            model.user_id == auth.user.id
-        )
-        active_days = (await auth.db.execute(active_days_stmt)).scalar_one()
-        avg_count = int(round(total_count / active_days)) if active_days else 0
-        return cls._minutes(int(total_seconds or 0)), cls._minutes(int(avg_seconds or 0)), avg_count
-
     @classmethod
     async def get_dashboard_service(cls, *, auth: TerminalAuthSchema) -> dict:
         if not auth.user:
             raise CustomException(msg="用户未登录", code=10401, status_code=401)
-
-        days_with_mf = 1
-        if auth.user.created_time:
-            delta_days = (datetime.now().date() - auth.user.created_time.date()).days
-            days_with_mf = max(delta_days + 1, 1)
-
-        header = TerminalDashboardHeaderSchema(
-            nickname=auth.user.nickname or "MF用户",
-            avatar_url=auth.user.avatar_url,
-            days_with_mf=days_with_mf,
-        )
-        sleep = await cls._sleep_card(auth=auth)
-
-        meditation_total, meditation_avg, meditation_avg_count = await cls._duration_card(
-            auth=auth,
-            model=UserMeditationRecordModel,
-            start_field=UserMeditationRecordModel.meditation_start,
-        )
-        meditation = TerminalDashboardMeditationCardSchema(
-            avg_minutes=meditation_avg,
-            avg_count=meditation_avg_count,
-            total_minutes=meditation_total,
-        )
-
-        focus_total, focus_avg, focus_avg_count = await cls._duration_card(
-            auth=auth,
-            model=UserFocusRecordModel,
-            start_field=UserFocusRecordModel.focus_start,
-        )
-        focus = TerminalDashboardFocusCardSchema(
-            avg_minutes=focus_avg,
-            avg_count=focus_avg_count,
-            total_minutes=focus_total,
-        )
-
-        return TerminalDashboardOutSchema(
-            header=header,
-            sleep=sleep,
-            meditation=meditation,
-            focus=focus,
-        ).model_dump(mode="json")
+        return await TerminalDashboardStatsService.build_dashboard_for_user(db=auth.db, user=auth.user)
 
     @classmethod
     async def get_profile_service(cls, *, auth: TerminalAuthSchema) -> dict:

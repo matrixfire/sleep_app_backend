@@ -63,6 +63,7 @@ TERMINAL_MEDITATION_RECORD_LATEST = "/terminal/meditation/record/latest"
 TERMINAL_FILE_UPLOAD = "/terminal/file/upload"
 TERMINAL_ADMIN_USER_LIST = "/terminal/admin/user/list"
 TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
+TERMINAL_ADMIN_USER_DASHBOARD = "/terminal/admin/user/{id}/dashboard"
 TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
 TERMINAL_ADMIN_USER_DELETE = "/terminal/admin/user/delete"
 TERMINAL_ADMIN_USER_AVAILABLE = "/terminal/admin/user/available/setting"
@@ -951,6 +952,87 @@ def test_terminal_admin_user_list_unauthorized(test_client: TestClient) -> None:
 def test_terminal_admin_user_detail_unauthorized(test_client: TestClient) -> None:
     r = test_client.get(f"{TERMINAL_ADMIN_USER_DETAIL}/1")
     assert r.status_code == 401
+
+
+def test_terminal_admin_user_dashboard_unauthorized(test_client: TestClient) -> None:
+    r = test_client.get(TERMINAL_ADMIN_USER_DASHBOARD.format(id=1))
+    assert r.status_code == 401
+
+
+def test_terminal_admin_user_dashboard_aggregate_by_target_user(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+
+    user1_tokens = _login(test_client, f"pytest-admin-dashboard-u1-{uuid.uuid4()}")
+    user1_headers = _auth_headers(user1_tokens["access_token"])
+    user1_profile = test_client.get(TERMINAL_PROFILE_ME, headers=user1_headers)
+    assert user1_profile.status_code == 200, user1_profile.text
+    user1_id = user1_profile.json()["data"]["id"]
+
+    # user1: 写入睡眠/专注/冥想记录
+    r_sleep = test_client.post(
+        TERMINAL_SLEEP_RECORD,
+        headers=user1_headers,
+        json={
+            "sleep_start": "2026-04-22 22:00:00",
+            "sleep_end": "2026-04-23 06:00:00",
+            "plan_duration": 28800,
+            "score": 80,
+        },
+    )
+    assert r_sleep.status_code == 200, r_sleep.text
+    r_focus = test_client.post(
+        TERMINAL_FOCUS_RECORD,
+        headers=user1_headers,
+        json={
+            "focus_start": "2026-04-23 09:00:00",
+            "focus_end": "2026-04-23 09:30:00",
+            "plan_duration": 1800,
+        },
+    )
+    assert r_focus.status_code == 200, r_focus.text
+    r_meditation = test_client.post(
+        TERMINAL_MEDITATION_RECORD,
+        headers=user1_headers,
+        json={
+            "meditation_start": "2026-04-23 07:00:00",
+            "meditation_end": "2026-04-23 07:20:00",
+            "plan_duration": 1200,
+        },
+    )
+    assert r_meditation.status_code == 200, r_meditation.text
+
+    # user2: 写入不同记录，验证 admin 查询目标用户不会串数据
+    user2_tokens = _login(test_client, f"pytest-admin-dashboard-u2-{uuid.uuid4()}")
+    user2_headers = _auth_headers(user2_tokens["access_token"])
+    r_sleep_u2 = test_client.post(
+        TERMINAL_SLEEP_RECORD,
+        headers=user2_headers,
+        json={
+            "sleep_start": "2026-04-22 20:00:00",
+            "sleep_end": "2026-04-23 08:00:00",
+            "plan_duration": 43200,
+            "score": 50,
+        },
+    )
+    assert r_sleep_u2.status_code == 200, r_sleep_u2.text
+
+    r_dashboard = test_client.get(
+        TERMINAL_ADMIN_USER_DASHBOARD.format(id=user1_id),
+        headers=_auth_headers(admin_token),
+    )
+    assert r_dashboard.status_code == 200, r_dashboard.text
+    body = r_dashboard.json()
+    _assert_success_envelope(body)
+    data = body["data"]
+    assert data["sleep"]["avg_minutes"] == 480
+    assert data["sleep"]["avg_quality"] == 80
+    assert data["sleep"]["total_minutes"] == 480
+    assert data["focus"]["avg_minutes"] == 30
+    assert data["focus"]["avg_count"] == 1
+    assert data["focus"]["total_minutes"] == 30
+    assert data["meditation"]["avg_minutes"] == 20
+    assert data["meditation"]["avg_count"] == 1
+    assert data["meditation"]["total_minutes"] == 20
 
 
 def test_terminal_admin_user_update_unauthorized(test_client: TestClient) -> None:

@@ -20,6 +20,7 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalShareLogQueryParam,
     TerminalUserAdminOutSchema,
     TerminalUserAdminUpdateSchema,
+    TerminalDashboardOutSchema,
     TerminalUserDetailOutSchema,
     TerminalUserQueryParam,
 )
@@ -81,6 +82,21 @@ async def terminal_user_admin_detail_controller(
         auth=auth, redis=redis, id=id
     )
     log.info("运营端查询终端用户详情成功 id=%s", id)
+    return SuccessResponse(data=data, msg="查询成功")
+
+
+@TerminalAdminRouter.get(
+    "/user/{id}/dashboard",
+    summary="终端用户业务数据看板（运营端）",
+    description="需权限 `module_terminal:user:detail`。",
+    response_model=ResponseSchema[TerminalDashboardOutSchema],
+)
+async def terminal_user_admin_dashboard_controller(
+    id: Annotated[int, Path(description="终端用户主键 ID")],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:detail"]))],
+) -> JSONResponse:
+    data = await TerminalUserManageService.get_terminal_user_dashboard_service(auth=auth, id=id)
+    log.info("运营端查询终端用户业务看板成功 id=%s", id)
     return SuccessResponse(data=data, msg="查询成功")
 
 

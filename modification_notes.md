@@ -177,3 +177,11 @@
   * 在 `module_common/file/service.py` 新增 `upload_image_service`，统一封装图片扩展名校验并复用已有 `upload_service` 存储逻辑。
   * 保持终端接口路径 `POST /terminal/file/upload` 不变，将控制器实现改为薄代理调用 `FileService.upload_image_service`。
   * 新增终端上传测试：未鉴权 401、代理调用成功返回、非图片类型拒绝；专项回归 3 条全部通过。
+
+**[2026-04-23 19:00:33]**
+* Goal: 补齐运营端用户详情缺失的业务数据看板能力，并抽离 C/B 端共用聚合逻辑，确保按目标用户 ID 查询统计。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/services/dashboard_stats_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/profile_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/admin_manage_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/admin_api.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增 `GET /terminal/admin/user/{id}/dashboard`（运营端）接口，使用 `AuthPermission(["module_terminal:user:detail"])` 鉴权，并严格按路由 `id` 查询目标终端用户统计数据。
+  * 抽离 `TerminalDashboardStatsService` 作为 C/B 端共用聚合层；`profile_service.get_dashboard_service` 与 admin 新接口统一复用，避免重复 SQL 与口径漂移。
+  * 新增运营端看板测试（未鉴权 401 + 目标用户聚合不串数据）并回归 C 端 dashboard 主链路，专项结果 3 条全通过。
