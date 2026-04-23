@@ -197,8 +197,8 @@ class TerminalUserAdminOutSchema(BaseModel):
     os_info: str | None = Field(
         default=None, description="最近登录操作系统/UA（来自 user_login_log）"
     )
-    is_online: bool = Field(
-        default=False, description="当前是否存在有效终端访问令牌会话（Redis）"
+    is_online: int = Field(
+        default=0, description="在线状态：0离线 1在线 2已注销"
     )
     status: str = Field(default="0", description="0启用 1停用")
     description: str | None = Field(default=None, description="备注")
@@ -226,7 +226,7 @@ class TerminalUserDetailBasicInfoSchema(BaseModel):
     status_text: str = Field(default="启用", description="状态文案")
     avatar_url: str | None = Field(default=None, description="头像地址")
     os_info: str | None = Field(default=None, description="最近登录设备/系统信息")
-    is_online: bool = Field(default=False, description="是否在线")
+    is_online: int = Field(default=0, description="在线状态：0离线 1在线 2已注销")
 
 
 class TerminalUserDetailHomepagePreferenceSchema(BaseModel):
@@ -382,7 +382,7 @@ class TerminalUserQueryParam:
         ),
         online_status: str | None = Query(
             None,
-            description="在线状态筛选：1=当前在线（有有效会话）0=离线",
+            description="在线状态筛选：1=当前在线（有有效会话）0=离线 2=已注销",
         ),
     ) -> None:
         self.openid = (QueueEnum.like.value, openid)

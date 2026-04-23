@@ -84,3 +84,10 @@
 * Action:
   * 新增 `sms_core/tencent_sms_service.py`，封装腾讯云 `SendSms` 请求、E.164 号码格式化与响应解析，并支持验证码发送场景。
   * 将 `sms_provider` 改为“开启且配置完整则实发，否则降级日志”，发送失败时抛出统一业务异常以保持接口语义稳定。
+
+**[2026-04-23 15:22:59]**
+* Goal: 将运营端用户列表与详情接口的 `is_online` 从布尔值升级为三态（在线/离线/已注销），并准备可视化联调 dummy 数据。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/admin_manage_service.py`, `modification_notes.md`
+* Action:
+  * 将 `TerminalUserAdminOutSchema` 与 `TerminalUserDetailBasicInfoSchema` 的 `is_online` 改为整型状态码（`0离线 1在线 2已注销`），并更新列表筛选参数说明支持 `online_status=2`。
+  * 在 `TerminalUserManageService` 增加统一在线状态计算逻辑：`status=2` 直接映射“已注销”，否则按 Redis 在线会话判定在线/离线；同步调整列表筛选逻辑。

@@ -50,7 +50,15 @@ class TerminalUserManageService:
 
     @staticmethod
     def _status_text(status: str | None) -> str:
+        if status == "2":
+            return "已注销"
         return "停用" if status == "1" else "启用"
+
+    @staticmethod
+    def _online_state(*, status: str | None, online: bool) -> int:
+        if status == "2":
+            return 2
+        return 1 if online else 0
 
     @staticmethod
     def _gender_text(gender: str | None) -> str | None:
@@ -107,7 +115,9 @@ class TerminalUserManageService:
             row = TerminalUserAdminOutSchema.model_validate(obj).model_dump(mode="json")
             row["member_account"] = row.get("uuid") or ""
             row["os_info"] = os_map.get(obj.id)
-            row["is_online"] = online_map.get(obj.id, False)
+            row["is_online"] = cls._online_state(
+                status=obj.status, online=online_map.get(obj.id, False)
+            )
             result.append(row)
         return result
 
@@ -143,7 +153,7 @@ class TerminalUserManageService:
             status_text=cls._status_text(user.status),
             avatar_url=user.avatar_url,
             os_info=login_meta.get("os_info"),  # type: ignore[arg-type]
-            is_online=online,
+            is_online=cls._online_state(status=user.status, online=online),
         )
 
         homepage = TerminalUserDetailHomepagePreferenceSchema(
@@ -214,11 +224,15 @@ class TerminalUserManageService:
             online_ids = await snapshot_online_terminal_user_ids(redis)
             if not online_ids:
                 return []
+            search_dict["status"] = ("!=", "2")
             search_dict["id"] = ("in", online_ids)
         elif online_raw == "0":
             online_ids = await snapshot_online_terminal_user_ids(redis)
+            search_dict["status"] = ("!=", "2")
             if online_ids:
                 search_dict["id"] = ("not in", online_ids)
+        elif online_raw == "2":
+            search_dict["status"] = ("eq", "2")
 
         rows = await TerminalUserAdminCRUD(auth).get_list_crud(
             search=search_dict or None,
