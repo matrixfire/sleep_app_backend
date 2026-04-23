@@ -4,6 +4,7 @@ from .breath_schema import *  # noqa: F401,F403
 from .focus_schema import *  # noqa: F401,F403
 from .log_schema import *  # noqa: F401,F403
 from .meditation_schema import *  # noqa: F401,F403
+from .mix_schema import *  # noqa: F401,F403
 from .profile_schema import *  # noqa: F401,F403
 from .nap_schema import *  # noqa: F401,F403
 from .sleep_schema import *  # noqa: F401,F403

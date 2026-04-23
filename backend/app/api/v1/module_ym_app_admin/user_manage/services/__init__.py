@@ -4,6 +4,7 @@ from .dashboard_stats_service import TerminalDashboardStatsService
 from .breath_service import TerminalBreathPreferenceService, TerminalBreathRecordService
 from .focus_service import TerminalFocusPreferenceService, TerminalFocusRecordService
 from .meditation_service import TerminalMeditationPreferenceService, TerminalMeditationRecordService
+from .mix_service import TerminalMixAdminService, TerminalMixService
 from .nap_service import TerminalNapPreferenceService, TerminalNapRecordService
 from .preference_service import TerminalPreferenceService
 from .profile_service import TerminalPhoneBindPlaceholder, TerminalUserProfileService
@@ -31,6 +32,8 @@ __all__ = [
     "TerminalBreathRecordService",
     "TerminalMeditationPreferenceService",
     "TerminalMeditationRecordService",
+    "TerminalMixService",
+    "TerminalMixAdminService",
     "TerminalPhoneBindPlaceholder",
     "TerminalSmsAuthService",
 ]

@@ -61,6 +61,9 @@ TERMINAL_BREATH_RECORD_LATEST = "/terminal/breath/record/latest"
 TERMINAL_MEDITATION_RECORD = "/terminal/meditation/record"
 TERMINAL_MEDITATION_RECORD_LATEST = "/terminal/meditation/record/latest"
 TERMINAL_FILE_UPLOAD = "/terminal/file/upload"
+TERMINAL_MIX = "/terminal/mix"
+TERMINAL_MIX_LIST = "/terminal/mix/list"
+TERMINAL_ADMIN_USER_MIX_LIST = "/terminal/admin/user/{id}/mix/list"
 TERMINAL_ADMIN_USER_LIST = "/terminal/admin/user/list"
 TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
 TERMINAL_ADMIN_USER_DASHBOARD = "/terminal/admin/user/{id}/dashboard"
@@ -151,6 +154,115 @@ def test_terminal_profile_me_unauthorized(test_client: TestClient) -> None:
 def test_terminal_profile_dashboard_unauthorized(test_client: TestClient) -> None:
     r = test_client.get(TERMINAL_PROFILE_DASHBOARD)
     assert r.status_code == 401
+
+
+def test_terminal_mix_list_unauthorized(test_client: TestClient) -> None:
+    r = test_client.get(TERMINAL_MIX_LIST)
+    assert r.status_code == 401
+
+
+def test_terminal_mix_crud_and_idor_guardrail(test_client: TestClient) -> None:
+    user1_tokens = _login(test_client, f"pytest-mix-u1-{uuid.uuid4()}")
+    user1_headers = _auth_headers(user1_tokens["access_token"])
+    user2_tokens = _login(test_client, f"pytest-mix-u2-{uuid.uuid4()}")
+    user2_headers = _auth_headers(user2_tokens["access_token"])
+
+    r_create = test_client.post(
+        TERMINAL_MIX,
+        headers=user1_headers,
+        json={
+            "mix_name": "Night Focus",
+            "bg_image": "https://cdn.example.com/mix-bg.png",
+            "items": [{"sound_id": 11, "volume": 40}, {"sound_id": 22, "volume": 60}],
+        },
+    )
+    assert r_create.status_code == 200, r_create.text
+    create_body = r_create.json()
+    _assert_success_envelope(create_body)
+    mix_id = create_body["data"]["id"]
+    assert len(create_body["data"]["items"]) == 2
+
+    r_list = test_client.get(TERMINAL_MIX_LIST, headers=user1_headers)
+    assert r_list.status_code == 200, r_list.text
+    list_body = r_list.json()
+    _assert_success_envelope(list_body)
+    assert any(item["id"] == mix_id for item in list_body["data"])
+
+    r_detail = test_client.get(f"{TERMINAL_MIX}/{mix_id}", headers=user1_headers)
+    assert r_detail.status_code == 200, r_detail.text
+    detail_body = r_detail.json()
+    _assert_success_envelope(detail_body)
+    assert detail_body["data"]["mix_name"] == "Night Focus"
+
+    r_idor = test_client.get(f"{TERMINAL_MIX}/{mix_id}", headers=user2_headers)
+    assert r_idor.status_code >= 400
+    idor_body = r_idor.json()
+    assert idor_body.get("success") is False
+
+    r_patch = test_client.patch(
+        f"{TERMINAL_MIX}/{mix_id}",
+        headers=user1_headers,
+        json={
+            "mix_name": "Night Focus 2",
+            "items": [{"sound_id": 33, "volume": 70}],
+        },
+    )
+    assert r_patch.status_code == 200, r_patch.text
+    patch_body = r_patch.json()
+    _assert_success_envelope(patch_body)
+    assert patch_body["data"]["mix_name"] == "Night Focus 2"
+    assert patch_body["data"]["items"] == [{"sound_id": 33, "volume": 70}]
+
+    r_delete = test_client.delete(f"{TERMINAL_MIX}/{mix_id}", headers=user1_headers)
+    assert r_delete.status_code == 200, r_delete.text
+    assert r_delete.json().get("success") is True
+
+    r_after = test_client.get(f"{TERMINAL_MIX}/{mix_id}", headers=user1_headers)
+    assert r_after.status_code >= 400
+    after_body = r_after.json()
+    assert after_body.get("success") is False
+
+
+def test_terminal_mix_create_duplicate_sound_ids_validation(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-mix-dup-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r = test_client.post(
+        TERMINAL_MIX,
+        headers=headers,
+        json={
+            "mix_name": "dup",
+            "items": [{"sound_id": 1, "volume": 20}, {"sound_id": 1, "volume": 80}],
+        },
+    )
+    assert r.status_code == 422
+
+
+def test_terminal_admin_user_mix_list_by_target_user(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    user1_tokens = _login(test_client, f"pytest-admin-mix-u1-{uuid.uuid4()}")
+    user1_headers = _auth_headers(user1_tokens["access_token"])
+    user1_profile = test_client.get(TERMINAL_PROFILE_ME, headers=user1_headers)
+    assert user1_profile.status_code == 200, user1_profile.text
+    user1_id = user1_profile.json()["data"]["id"]
+
+    r_create = test_client.post(
+        TERMINAL_MIX,
+        headers=user1_headers,
+        json={
+            "mix_name": "admin-view-mix",
+            "items": [{"sound_id": 101, "volume": 55}],
+        },
+    )
+    assert r_create.status_code == 200, r_create.text
+
+    r_admin_list = test_client.get(
+        TERMINAL_ADMIN_USER_MIX_LIST.format(id=user1_id),
+        headers=_auth_headers(admin_token),
+    )
+    assert r_admin_list.status_code == 200, r_admin_list.text
+    body = r_admin_list.json()
+    _assert_success_envelope(body)
+    assert any(item["mix_name"] == "admin-view-mix" for item in body["data"])
 
 
 def test_terminal_file_upload_unauthorized(test_client: TestClient) -> None:

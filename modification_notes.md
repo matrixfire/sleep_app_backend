@@ -185,3 +185,11 @@
   * 新增 `GET /terminal/admin/user/{id}/dashboard`（运营端）接口，使用 `AuthPermission(["module_terminal:user:detail"])` 鉴权，并严格按路由 `id` 查询目标终端用户统计数据。
   * 抽离 `TerminalDashboardStatsService` 作为 C/B 端共用聚合层；`profile_service.get_dashboard_service` 与 admin 新接口统一复用，避免重复 SQL 与口径漂移。
   * 新增运营端看板测试（未鉴权 401 + 目标用户聚合不串数据）并回归 C 端 dashboard 主链路，专项结果 3 条全通过。
+
+**[2026-04-23 19:32:24]**
+* Goal: 落地 `#187` 混音空间，按物理隔离规范完成 C/B 端接口、越权防护与边界校验测试。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/mix_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/mix_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/mix_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/mix_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/mix_admin_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/router.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/__init__.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增混音独立四层：schema/repository/service/api，并提供 C 端 CRUD（创建、列表、详情、更新、删除）接口。
+  * 新增运营端只读接口 `GET /terminal/admin/user/{id}/mix/list`，沿用现有 admin 路由规范与 `AuthPermission(["module_terminal:user:detail"])` 鉴权。
+  * 在服务层加入 IDOR 防护（非本人 `mix_id` 拒绝访问）与高标准校验（sound_id 去重、volume 0-100、更新 payload 不能为空），专项回归 4 条全通过。

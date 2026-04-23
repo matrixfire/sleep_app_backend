@@ -11,6 +11,7 @@ from .focus_repository import UserFocusRecordCRUD
 from .breath_repository import UserBreathRecordCRUD
 from .nap_repository import UserNapRecordCRUD
 from .meditation_repository import UserMeditationRecordCRUD
+from .mix_repository import UserMixCRUD, UserMixItemCRUD
 from .preference_repository import UserPreferenceCRUD
 from .sleep_repository import UserSleepRecordCRUD
 from .user_repository import TerminalUserAdminCRUD, TerminalUserCRUD
@@ -25,6 +26,8 @@ __all__ = [
     "UserFocusRecordCRUD",
     "UserBreathRecordCRUD",
     "UserMeditationRecordCRUD",
+    "UserMixCRUD",
+    "UserMixItemCRUD",
     "UserFavoriteCurrentCRUD",
     "UserFavoriteLogCRUD",
     "UserPlayLogCRUD",
