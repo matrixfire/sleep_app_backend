@@ -57,6 +57,10 @@ class RedisInitKeyConfig(Enum):
         "key": "terminal_refresh_token",
         "remark": "终端用户刷新令牌",
     }
+    TERMINAL_SMS_CODE = {
+        "key": "terminal_sms_code",
+        "remark": "终端 APP 手机验证码",
+    }
     WECHAT_MINI_CGI_ACCESS_TOKEN = {
         "key": "wechat_mini_cgi_access_token",
         "remark": "微信小程序服务端 CGI access_token（客户端凭证）",

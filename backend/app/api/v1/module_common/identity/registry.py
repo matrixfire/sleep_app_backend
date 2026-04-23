@@ -1,9 +1,13 @@
 from app.api.v1.module_common.identity.schemas import IdentityAssertion
-from app.api.v1.module_common.identity.providers import WechatMiniIdentityProvider
+from app.api.v1.module_common.identity.providers import (
+    SmsIdentityProvider,
+    WechatMiniIdentityProvider,
+)
 from app.core.exceptions import CustomException
 
 _providers = {
     "wechat_mini": WechatMiniIdentityProvider(),
+    "sms": SmsIdentityProvider(),
 }
 
 

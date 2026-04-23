@@ -28,6 +28,7 @@ from app.api.v1.module_ym_app_admin.user_manage.repositories.user_repository imp
 from app.api.v1.module_ym_app_admin.user_manage.repositories.identity_repository import (
     TerminalUserIdentityCRUD,
 )
+from app.api.v1.module_ym_app_admin.user_manage.models.user import TerminalUserModel
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
     TerminalUserCreateSchema,
@@ -87,64 +88,15 @@ class TerminalLoginService:
             union_id=unionid,
         )
 
-        if user.status == "1":
-            raise CustomException(msg="账号已被停用")
-
-        session_id = str(uuid.uuid4())
-        request.scope["terminal_session_id"] = session_id
-
-        await cls._touch_last_login(db, user.id)
-        try:
-            await TerminalBehaviorLogEventService.set_behavior_log(
-                auth=auth,
-                behavior_type=BEHAVIOR_LOGIN,
-                specific_user=user,
-                resource_dict={
-                    "session_id": session_id,
-                    "login_type": "miniapp",
-                    "ip_address": request.client.host if request.client else None,
-                    "login_location": request.headers.get("x-login-location"),
-                    "os_info": request.headers.get("user-agent"),
-                    "login_time": datetime.now(),
-                },
-            )
-        except Exception as exc:
-            # 登录主链路优先，日志写入失败仅记录，不阻断登录成功返回
-            log.warning("终端用户登录日志写入失败 terminal_user_id=%s err=%s", user.id, exc)
-
-        access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-        refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
-        now = datetime.now()
-
-        sub = _terminal_session_sub(session_id, user.id)
-        access_token = create_access_token(
-            payload=JWTPayloadSchema(sub=sub, is_refresh=False, exp=now + access_expires)
+        token = await cls.finalize_login_service(
+            request=request,
+            db=db,
+            redis=redis,
+            user=user,
+            login_type="miniapp",
         )
-        refresh_token = create_access_token(
-            payload=JWTPayloadSchema(sub=sub, is_refresh=True, exp=now + refresh_expires)
-        )
-
-        await RedisCURD(redis).set(
-            key=f"{RedisInitKeyConfig.TERMINAL_ACCESS_TOKEN.key}:{session_id}",
-            value=access_token,
-            expire=int(access_expires.total_seconds()),
-        )
-        await RedisCURD(redis).set(
-            key=f"{RedisInitKeyConfig.TERMINAL_REFRESH_TOKEN.key}:{session_id}",
-            value=refresh_token,
-            expire=int(refresh_expires.total_seconds()),
-        )
-
-        await register_terminal_session(redis, user.id, session_id)
-
         log.info("终端用户登录成功 terminal_user_id=%s openid=%s", user.id, openid)
-
-        return JWTOutSchema(
-            access_token=access_token,
-            refresh_token=refresh_token,
-            token_type=settings.TOKEN_TYPE,
-            expires_in=int(access_expires.total_seconds()),
-        )
+        return token
 
     @classmethod
     async def _upsert_identity(
@@ -182,6 +134,73 @@ class TerminalLoginService:
         auth = TerminalAuthSchema(db=db, user=None, check_data_scope=False)
         await TerminalUserCRUD(auth).update(
             id=user_id, data={"last_login": datetime.now()}
+        )
+
+    @classmethod
+    async def finalize_login_service(
+        cls,
+        *,
+        request: Request,
+        db: AsyncSession,
+        redis: Redis,
+        user: TerminalUserModel,
+        login_type: str,
+    ) -> JWTOutSchema:
+        if user.status == "1":
+            raise CustomException(msg="账号已被停用")
+
+        session_id = str(uuid.uuid4())
+        request.scope["terminal_session_id"] = session_id
+        await cls._touch_last_login(db, user.id)
+
+        auth = TerminalAuthSchema(db=db, user=None, check_data_scope=False)
+        try:
+            await TerminalBehaviorLogEventService.set_behavior_log(
+                auth=auth,
+                behavior_type=BEHAVIOR_LOGIN,
+                specific_user=user,
+                resource_dict={
+                    "session_id": session_id,
+                    "login_type": login_type,
+                    "ip_address": request.client.host if request.client else None,
+                    "login_location": request.headers.get("x-login-location"),
+                    "os_info": request.headers.get("user-agent"),
+                    "login_time": datetime.now(),
+                },
+            )
+        except Exception as exc:
+            # 登录主链路优先，日志写入失败仅记录，不阻断登录成功返回
+            log.warning("终端用户登录日志写入失败 terminal_user_id=%s err=%s", user.id, exc)
+
+        access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+        now = datetime.now()
+        sub = _terminal_session_sub(session_id, user.id)
+
+        access_token = create_access_token(
+            payload=JWTPayloadSchema(sub=sub, is_refresh=False, exp=now + access_expires)
+        )
+        refresh_token = create_access_token(
+            payload=JWTPayloadSchema(sub=sub, is_refresh=True, exp=now + refresh_expires)
+        )
+
+        await RedisCURD(redis).set(
+            key=f"{RedisInitKeyConfig.TERMINAL_ACCESS_TOKEN.key}:{session_id}",
+            value=access_token,
+            expire=int(access_expires.total_seconds()),
+        )
+        await RedisCURD(redis).set(
+            key=f"{RedisInitKeyConfig.TERMINAL_REFRESH_TOKEN.key}:{session_id}",
+            value=refresh_token,
+            expire=int(refresh_expires.total_seconds()),
+        )
+        await register_terminal_session(redis, user.id, session_id)
+
+        return JWTOutSchema(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            token_type=settings.TOKEN_TYPE,
+            expires_in=int(access_expires.total_seconds()),
         )
 
     @classmethod

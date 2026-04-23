@@ -12,6 +12,9 @@ from app.api.v1.module_system.auth.schema import (
     RefreshTokenPayloadSchema,
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
+    PhoneCodeSendInSchema,
+    PhoneCodeSendOutSchema,
+    PhoneLoginInSchema,
     TerminalAuthSchema,
     TerminalBrowseLogTriggerSchema,
     TerminalDashboardOutSchema,
@@ -24,6 +27,9 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
 )
 from app.api.v1.module_ym_app_admin.user_manage.services.auth_service import (
     TerminalLoginService,
+)
+from app.api.v1.module_ym_app_admin.user_manage.services.sms_auth_service import (
+    TerminalSmsAuthService,
 )
 from app.api.v1.module_ym_app_admin.user_manage.services.profile_service import (
     TerminalPhoneBindPlaceholder,
@@ -79,6 +85,47 @@ async def terminal_wechat_login_controller(
         db=db,
         redis=redis,
         js_code=payload.code,
+    )
+    return SuccessResponse(data=token.model_dump(), msg="登录成功")
+
+
+@TerminalAuthRouter.post(
+    "/phone/code/send",
+    summary="APP 手机验证码发送",
+    description="发送 APP 登录短信验证码（当前短信网关为占位实现，后续可替换）",
+    response_model=ResponseSchema[PhoneCodeSendOutSchema],
+)
+async def terminal_phone_code_send_controller(
+    payload: PhoneCodeSendInSchema,
+    redis: Annotated[Redis, Depends(redis_getter)],
+) -> JSONResponse:
+    data = await TerminalSmsAuthService.send_code_service(
+        redis=redis,
+        phone=payload.phone,
+        scene=payload.scene or "app_login",
+    )
+    return SuccessResponse(data=data.model_dump(), msg="验证码发送成功")
+
+
+@TerminalAuthRouter.post(
+    "/phone/login",
+    summary="APP 手机验证码登录",
+    description="校验短信验证码后，执行终端用户注册/登录并返回 JWT",
+    response_model=ResponseSchema[JWTOutSchema],
+)
+async def terminal_phone_login_controller(
+    request: Request,
+    payload: PhoneLoginInSchema,
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    redis: Annotated[Redis, Depends(redis_getter)],
+) -> JSONResponse:
+    token = await TerminalSmsAuthService.phone_login_service(
+        request=request,
+        db=db,
+        redis=redis,
+        phone=payload.phone,
+        code=payload.code,
+        scene=payload.scene or "app_login",
     )
     return SuccessResponse(data=token.model_dump(), msg="登录成功")
 

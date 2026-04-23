@@ -36,6 +36,8 @@ from app.core.exceptions import CustomException
 
 
 TERMINAL_LOGIN = "/terminal/auth/wechat/login"
+TERMINAL_PHONE_CODE_SEND = "/terminal/auth/phone/code/send"
+TERMINAL_PHONE_LOGIN = "/terminal/auth/phone/login"
 TERMINAL_REFRESH = "/terminal/auth/token/refresh"
 TERMINAL_LOGOUT = "/terminal/auth/logout"
 TERMINAL_PHONE_BIND = "/terminal/auth/phone/bind"
@@ -76,6 +78,10 @@ def _login(test_client: TestClient, code: str) -> dict[str, str]:
     data = payload["data"]
     assert "access_token" in data and "refresh_token" in data
     return {"access_token": data["access_token"], "refresh_token": data["refresh_token"]}
+
+
+def _make_phone() -> str:
+    return f"1{str(uuid.uuid4().int % 10_000_000_000).zfill(10)}"
 
 
 def _admin_login(test_client: TestClient) -> str:
@@ -217,6 +223,69 @@ def test_terminal_phone_bind_not_implemented(test_client: TestClient) -> None:
     body = r.json()
     assert body.get("success") is False
     assert "尚未开放" in (body.get("msg") or "")
+
+
+def test_terminal_phone_code_send_and_login_success(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.api.v1.module_ym_app_admin.user_manage.services.sms_auth_service.random.randint",
+        lambda _a, _b: 123456,
+    )
+    phone = _make_phone()
+    r_send = test_client.post(
+        TERMINAL_PHONE_CODE_SEND, json={"phone": phone, "scene": "app_login"}
+    )
+    assert r_send.status_code == 200, r_send.text
+    send_body = r_send.json()
+    _assert_success_envelope(send_body)
+    assert send_body["data"]["cooldown_seconds"] > 0
+    assert send_body["data"]["expire_seconds"] > 0
+
+    r_login = test_client.post(
+        TERMINAL_PHONE_LOGIN,
+        json={"phone": phone, "code": "123456", "scene": "app_login"},
+    )
+    assert r_login.status_code == 200, r_login.text
+    login_body = r_login.json()
+    _assert_success_envelope(login_body)
+    token = login_body["data"]["access_token"]
+    profile = test_client.get(TERMINAL_PROFILE_ME, headers=_auth_headers(token))
+    assert profile.status_code == 200, profile.text
+    profile_body = profile.json()
+    _assert_success_envelope(profile_body)
+    assert profile_body["data"]["phone"] == phone
+    assert profile_body["data"]["openid"].startswith("sms_")
+
+
+def test_terminal_phone_login_invalid_code(test_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.api.v1.module_ym_app_admin.user_manage.services.sms_auth_service.random.randint",
+        lambda _a, _b: 654321,
+    )
+    phone = _make_phone()
+    send = test_client.post(TERMINAL_PHONE_CODE_SEND, json={"phone": phone})
+    assert send.status_code == 200, send.text
+    r_login = test_client.post(
+        TERMINAL_PHONE_LOGIN,
+        json={"phone": phone, "code": "000000"},
+    )
+    assert r_login.status_code >= 400
+    body = r_login.json()
+    assert body.get("success") is False
+    assert "验证码错误" in (body.get("msg") or "")
+
+
+def test_terminal_phone_login_code_expired_or_missing(test_client: TestClient) -> None:
+    phone = _make_phone()
+    r_login = test_client.post(
+        TERMINAL_PHONE_LOGIN,
+        json={"phone": phone, "code": "123456"},
+    )
+    assert r_login.status_code >= 400
+    body = r_login.json()
+    assert body.get("success") is False
+    assert "验证码已过期" in (body.get("msg") or "")
 
 
 def test_behavior_payload_filters_unknown_fields() -> None:

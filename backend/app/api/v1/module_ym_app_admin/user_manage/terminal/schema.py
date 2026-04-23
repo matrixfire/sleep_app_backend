@@ -25,6 +25,46 @@ class WeChatLoginInSchema(BaseModel):
     code: str = Field(..., min_length=1, description="wx.login 获取的 code")
 
 
+class PhoneCodeSendInSchema(BaseModel):
+    """APP 手机验证码发送请求。"""
+
+    phone: str = Field(
+        ...,
+        min_length=11,
+        max_length=20,
+        description="手机号（目前按中国大陆手机号校验）",
+    )
+    scene: str | None = Field(
+        default="app_login",
+        max_length=32,
+        description="业务场景，默认 app_login",
+    )
+
+
+class PhoneCodeSendOutSchema(BaseModel):
+    """验证码发送结果。"""
+
+    cooldown_seconds: int = Field(..., description="允许再次发送前的冷却时间（秒）")
+    expire_seconds: int = Field(..., description="验证码有效期（秒）")
+
+
+class PhoneLoginInSchema(BaseModel):
+    """APP 手机验证码登录请求。"""
+
+    phone: str = Field(
+        ...,
+        min_length=11,
+        max_length=20,
+        description="手机号（目前按中国大陆手机号校验）",
+    )
+    code: str = Field(..., min_length=4, max_length=6, description="短信验证码（4-6位）")
+    scene: str | None = Field(
+        default="app_login",
+        max_length=32,
+        description="业务场景，默认 app_login",
+    )
+
+
 class TerminalProfileOutSchema(BaseModel):
     """终端用户资料（对外展示）"""
 
