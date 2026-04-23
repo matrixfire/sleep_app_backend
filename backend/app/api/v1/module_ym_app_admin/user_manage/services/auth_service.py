@@ -148,6 +148,8 @@ class TerminalLoginService:
     ) -> JWTOutSchema:
         if user.status == "1":
             raise CustomException(msg="账号已被停用")
+        if user.status == "2":
+            raise CustomException(msg="账号已注销")
 
         session_id = str(uuid.uuid4())
         request.scope["terminal_session_id"] = session_id
@@ -230,6 +232,8 @@ class TerminalLoginService:
             raise CustomException(msg="刷新失败，用户不存在")
         if user.status == "1":
             raise CustomException(msg="账号已被停用")
+        if user.status == "2":
+            raise CustomException(msg="账号已注销")
 
         access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
@@ -280,4 +284,52 @@ class TerminalLoginService:
         if terminal_user_id:
             await unregister_terminal_session(redis, int(terminal_user_id), session_id)
         log.info("终端用户退出 session_id=%s", session_id)
+        return True
+
+    @classmethod
+    async def _clear_all_terminal_sessions(cls, *, redis: Redis, terminal_user_id: int) -> None:
+        """清理指定终端用户的全部 Redis 会话。"""
+        session_set_key = f"terminal_uid_sessions:{terminal_user_id}"
+        session_ids_raw = await redis.smembers(session_set_key)
+        redis_keys: list[str] = []
+        for raw in session_ids_raw:
+            sid = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else str(raw)
+            if not sid:
+                continue
+            redis_keys.append(f"{RedisInitKeyConfig.TERMINAL_ACCESS_TOKEN.key}:{sid}")
+            redis_keys.append(f"{RedisInitKeyConfig.TERMINAL_REFRESH_TOKEN.key}:{sid}")
+        if redis_keys:
+            await RedisCURD(redis).delete(*redis_keys)
+        await RedisCURD(redis).delete(session_set_key)
+        await redis.srem("terminal_online_user_ids", str(terminal_user_id))
+
+    @classmethod
+    async def cancel_account_service(
+        cls,
+        *,
+        db: AsyncSession,
+        redis: Redis,
+        token: str,
+        terminal_user_id: int,
+    ) -> bool:
+        """终端用户注销（v0.1）：逻辑注销并失效全部会话。"""
+        payload = decode_access_token(token=token)
+        session_info = json.loads(payload.sub)
+        if session_info.get("user_type") != USER_TYPE_TERMINAL:
+            raise CustomException(msg="请使用终端用户令牌注销")
+
+        token_uid = session_info.get("terminal_user_id")
+        if not token_uid or int(token_uid) != int(terminal_user_id):
+            raise CustomException(msg="注销请求与当前登录用户不一致")
+
+        auth = TerminalAuthSchema(db=db, user=None, check_data_scope=False)
+        user = await TerminalUserCRUD(auth).get(id=terminal_user_id)
+        if not user:
+            raise CustomException(msg="用户不存在")
+        if user.status == "2":
+            raise CustomException(msg="账号已注销")
+
+        await TerminalUserCRUD(auth).update(id=terminal_user_id, data={"status": "2"})
+        await cls._clear_all_terminal_sessions(redis=redis, terminal_user_id=terminal_user_id)
+        log.info("终端用户注销成功 terminal_user_id=%s", terminal_user_id)
         return True

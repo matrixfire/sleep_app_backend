@@ -40,6 +40,7 @@ TERMINAL_PHONE_CODE_SEND = "/terminal/auth/phone/code/send"
 TERMINAL_PHONE_LOGIN = "/terminal/auth/phone/login"
 TERMINAL_REFRESH = "/terminal/auth/token/refresh"
 TERMINAL_LOGOUT = "/terminal/auth/logout"
+TERMINAL_CANCEL = "/terminal/auth/cancel"
 TERMINAL_PHONE_BIND = "/terminal/auth/phone/bind"
 TERMINAL_PROFILE_ME = "/terminal/profile/me"
 TERMINAL_PROFILE_DASHBOARD = "/terminal/profile/dashboard"
@@ -187,6 +188,52 @@ def test_terminal_full_flow_login_profile_refresh_logout(test_client: TestClient
 
     r_me_after = test_client.get(TERMINAL_PROFILE_ME, headers=new_headers)
     assert r_me_after.status_code == 401
+
+
+def test_terminal_cancel_account_marks_cancelled_and_kicks_sessions(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    tokens = _login(test_client, f"pytest-cancel-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    profile = test_client.get(TERMINAL_PROFILE_ME, headers=headers)
+    assert profile.status_code == 200, profile.text
+    body = profile.json()
+    _assert_success_envelope(body)
+    terminal_user_id = body["data"]["id"]
+
+    r_cancel = test_client.post(TERMINAL_CANCEL, headers=headers)
+    assert r_cancel.status_code == 200, r_cancel.text
+    cancel_body = r_cancel.json()
+    assert cancel_body.get("success") is True
+
+    # 注销后同 token 访问应失效
+    r_me_after = test_client.get(TERMINAL_PROFILE_ME, headers=headers)
+    assert r_me_after.status_code == 401
+
+    # 管理端详情展示为“已注销 + is_online=2”
+    r_detail = test_client.get(
+        f"{TERMINAL_ADMIN_USER_DETAIL}/{terminal_user_id}",
+        headers=_auth_headers(admin_token),
+    )
+    assert r_detail.status_code == 200, r_detail.text
+    detail_body = r_detail.json()
+    _assert_success_envelope(detail_body)
+    basic = detail_body["data"]["basic_info"]
+    assert basic["status"] == "2"
+    assert basic["is_online"] == 2
+
+    # 管理端列表可通过 online_status=2 查到
+    r_list = test_client.get(
+        TERMINAL_ADMIN_USER_LIST,
+        headers=_auth_headers(admin_token),
+        params={"page_no": 1, "page_size": 50, "online_status": "2"},
+    )
+    assert r_list.status_code == 200, r_list.text
+    list_body = r_list.json()
+    _assert_success_envelope(list_body)
+    items = list_body["data"]["items"]
+    matched = [item for item in items if item.get("id") == terminal_user_id]
+    assert matched
+    assert matched[0]["is_online"] == 2
 
 
 def test_terminal_admin_user_list_unauthorized(test_client: TestClient) -> None:

@@ -40,6 +40,7 @@ from app.api.v1.module_ym_app_admin.user_manage.services.user_log_trigger_servic
 )
 from app.common.response import ResponseSchema, SuccessResponse
 from app.core.dependencies import db_getter, get_current_terminal_user, redis_getter
+from app.core.exceptions import CustomException
 from app.core.logger import log
 
 TerminalAuthRouter = APIRouter(prefix="/auth", tags=["终端-认证"])
@@ -157,6 +158,32 @@ async def terminal_logout_controller(
 ) -> JSONResponse:
     await TerminalLoginService.logout_service(redis=redis, token=payload)
     return SuccessResponse(msg="退出成功")
+
+
+@TerminalAuthRouter.post(
+    "/cancel",
+    summary="终端用户注销（v0.1）",
+    description="逻辑注销账号并立即失效该账号全部终端会话。",
+)
+async def terminal_cancel_account_controller(
+    request: Request,
+    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
+    redis: Annotated[Redis, Depends(redis_getter)],
+) -> JSONResponse:
+    token = request.headers.get("Authorization", "").strip()
+    if not token:
+        raise CustomException(msg="缺少认证令牌")
+    if token.startswith("Bearer "):
+        token = token.split(" ", 1)[1].strip()
+    if not token:
+        raise CustomException(msg="认证令牌格式无效")
+    await TerminalLoginService.cancel_account_service(
+        db=auth.db,
+        redis=redis,
+        token=token,
+        terminal_user_id=auth.user.id if auth.user else 0,
+    )
+    return SuccessResponse(msg="注销成功")
 
 
 @TerminalAuthRouter.post(

@@ -295,6 +295,8 @@ async def get_current_terminal_user(
         raise CustomException(msg="用户不存在", code=10401, status_code=401)
     if user.status == "1":
         raise CustomException(msg="用户已被停用", code=10401, status_code=401)
+    if user.status == "2":
+        raise CustomException(msg="用户已注销", code=10401, status_code=401)
 
     request.scope["terminal_user_id"] = user.id
     auth.user = user

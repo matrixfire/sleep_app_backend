@@ -91,3 +91,19 @@
 * Action:
   * 将 `TerminalUserAdminOutSchema` 与 `TerminalUserDetailBasicInfoSchema` 的 `is_online` 改为整型状态码（`0离线 1在线 2已注销`），并更新列表筛选参数说明支持 `online_status=2`。
   * 在 `TerminalUserManageService` 增加统一在线状态计算逻辑：`status=2` 直接映射“已注销”，否则按 Redis 在线会话判定在线/离线；同步调整列表筛选逻辑。
+
+**[2026-04-23 15:48:51]**
+* Goal: 以 `#108` 为首发试金石，完成注销链路（v0.1）并冻结 Phase 0 约定，验证重构后的 user_manage 架构可完整承载“认证->状态->运营回显”闭环。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/services/auth_service.py`, `backend/app/core/dependencies.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/client_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/PHASE0_CONTRACT.md`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增 `POST /terminal/auth/cancel`（无 body，读取 Bearer token）并在服务层实现逻辑注销：`status=2` + 清理该用户全部 Redis 会话。
+  * 补齐状态守卫：登录、刷新、终端鉴权遇到 `status=2` 时统一拒绝访问，确保注销后 token 立即失效。
+  * 新增注销回归测试，校验注销后 `/profile/me` 失效，以及运营端详情/列表回显 `is_online=2` 与 `status=2`。
+
+**[2026-04-23 15:58:38]**
+* Goal: 解耦非短信业务与短信 SDK 依赖，避免 `#108` 等任务在启动阶段被 SMS 可选依赖阻塞。
+* Files Touched: `backend/app/api/v1/module_common/identity/registry.py`, `backend/app/api/v1/module_common/identity/providers/__init__.py`, `modification_notes.md`
+* Action:
+  * 将 identity provider 注册改为按需加载（lazy import），仅在 `resolve_identity("sms", ...)` 时加载 `sms_provider` 与腾讯云 SDK。
+  * 清理 providers 包级预加载导入，避免通过 `providers.__init__` 间接提前加载 SMS provider。
+  * 保持现有 provider 行为不变，消除非 SMS 流程（如注销/详情/列表）对腾讯云依赖的启动时耦合。
