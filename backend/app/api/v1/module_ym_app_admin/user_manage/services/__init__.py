@@ -1,5 +1,6 @@
 from .admin_manage_service import TerminalUserManageService
 from .auth_service import TerminalLoginService, USER_TYPE_TERMINAL
+from .behavior_query_service import TerminalBehaviorQueryService
 from .dashboard_stats_service import TerminalDashboardStatsService
 from .breath_service import TerminalBreathPreferenceService, TerminalBreathRecordService
 from .focus_service import TerminalFocusPreferenceService, TerminalFocusRecordService
@@ -19,6 +20,7 @@ __all__ = [
     "TerminalUserManageService",
     "TerminalUserLogService",
     "TerminalUserLogTriggerService",
+    "TerminalBehaviorQueryService",
     "TerminalUserProfileService",
     "TerminalDashboardStatsService",
     "TerminalPreferenceService",

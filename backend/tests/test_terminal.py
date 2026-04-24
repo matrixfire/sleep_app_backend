@@ -79,6 +79,9 @@ TERMINAL_BEHAVIOR_FAVORITE = "/terminal/behavior/favorite"
 TERMINAL_BEHAVIOR_PLAY = "/terminal/behavior/play"
 TERMINAL_BEHAVIOR_BROWSE = "/terminal/behavior/browse"
 TERMINAL_BEHAVIOR_SHARE = "/terminal/behavior/share"
+TERMINAL_BEHAVIOR_FAVORITE_LIST = "/terminal/behavior/favorite/list"
+TERMINAL_BEHAVIOR_HISTORY_PLAY = "/terminal/behavior/history/play"
+TERMINAL_BEHAVIOR_HISTORY_BROWSE = "/terminal/behavior/history/browse"
 TERMINAL_DAILY_RECOMMEND_TODAY = "/terminal/daily-recommend/today"
 ADMIN_LOGIN = "/system/auth/login"
 
@@ -1453,6 +1456,89 @@ def test_terminal_trigger_favorite_invalid_action_returns_422(test_client: TestC
         json={"sound_id": 100, "action": 3},
     )
     assert r_trigger.status_code == 422
+
+
+def test_terminal_behavior_query_endpoints_unauthorized(test_client: TestClient) -> None:
+    assert test_client.get(TERMINAL_BEHAVIOR_FAVORITE_LIST).status_code == 401
+    assert test_client.get(TERMINAL_BEHAVIOR_HISTORY_PLAY).status_code == 401
+    assert test_client.get(TERMINAL_BEHAVIOR_HISTORY_BROWSE).status_code == 401
+
+
+def test_terminal_behavior_favorite_list_reflects_latest_action(test_client: TestClient) -> None:
+    access_token, _terminal_user_id = _login_and_get_terminal_user_id(test_client)
+    headers = _auth_headers(access_token)
+    sound_id = int(uuid.uuid4().int % 1_000_000) + 1
+
+    r_fav = test_client.post(
+        TERMINAL_BEHAVIOR_FAVORITE,
+        headers=headers,
+        json={"sound_id": sound_id, "action": 1, "sound_name": "rain"},
+    )
+    assert r_fav.status_code == 200, r_fav.text
+    r_cancel = test_client.post(
+        TERMINAL_BEHAVIOR_FAVORITE,
+        headers=headers,
+        json={"sound_id": sound_id, "action": 2, "sound_name": "rain"},
+    )
+    assert r_cancel.status_code == 200, r_cancel.text
+    r_refav = test_client.post(
+        TERMINAL_BEHAVIOR_FAVORITE,
+        headers=headers,
+        json={"sound_id": sound_id, "action": 1, "sound_name": "rain-2"},
+    )
+    assert r_refav.status_code == 200, r_refav.text
+
+    r_list = test_client.get(
+        TERMINAL_BEHAVIOR_FAVORITE_LIST,
+        headers=headers,
+        params={"page_no": 1, "page_size": 20},
+    )
+    assert r_list.status_code == 200, r_list.text
+    body = r_list.json()
+    _assert_success_envelope(body)
+    items = body["data"]["items"]
+    matched = [item for item in items if item.get("sound_id") == sound_id]
+    assert matched
+    assert matched[0]["sound_name"] == "rain-2"
+
+
+def test_terminal_behavior_history_play_and_browse_list(test_client: TestClient) -> None:
+    access_token, _terminal_user_id = _login_and_get_terminal_user_id(test_client)
+    headers = _auth_headers(access_token)
+    sound_id = int(uuid.uuid4().int % 1_000_000) + 1
+
+    r_play = test_client.post(
+        TERMINAL_BEHAVIOR_PLAY,
+        headers=headers,
+        json={"sound_id": sound_id, "progress": 66, "duration": 360, "sound_name": "focus"},
+    )
+    assert r_play.status_code == 200, r_play.text
+    r_browse = test_client.post(
+        TERMINAL_BEHAVIOR_BROWSE,
+        headers=headers,
+        json={"sound_id": sound_id, "sound_name": "focus"},
+    )
+    assert r_browse.status_code == 200, r_browse.text
+
+    r_play_history = test_client.get(
+        TERMINAL_BEHAVIOR_HISTORY_PLAY,
+        headers=headers,
+        params={"page_no": 1, "page_size": 20},
+    )
+    assert r_play_history.status_code == 200, r_play_history.text
+    play_body = r_play_history.json()
+    _assert_success_envelope(play_body)
+    assert any(item.get("sound_id") == sound_id for item in play_body["data"]["items"])
+
+    r_browse_history = test_client.get(
+        TERMINAL_BEHAVIOR_HISTORY_BROWSE,
+        headers=headers,
+        params={"page_no": 1, "page_size": 20},
+    )
+    assert r_browse_history.status_code == 200, r_browse_history.text
+    browse_body = r_browse_history.json()
+    _assert_success_envelope(browse_body)
+    assert any(item.get("sound_id") == sound_id for item in browse_body["data"]["items"])
 
 
 def test_terminal_daily_recommend_unauthorized(test_client: TestClient) -> None:

@@ -1,6 +1,7 @@
 from .admin_schema import *  # noqa: F401,F403
 from .auth_schema import *  # noqa: F401,F403
 from .breath_schema import *  # noqa: F401,F403
+from .behavior_schema import *  # noqa: F401,F403
 from .focus_schema import *  # noqa: F401,F403
 from .log_schema import *  # noqa: F401,F403
 from .meditation_schema import *  # noqa: F401,F403

@@ -1,4 +1,5 @@
 from .admin_api import TerminalAdminRouter
+from .behavior_api import TerminalBehaviorQueryRouter
 from .breath_api import TerminalBreathPreferenceRouter, TerminalBreathRecordRouter
 from .client_api import (
     TerminalAuthRouter,
@@ -18,6 +19,7 @@ __all__ = [
     "TerminalAdminRouter",
     "TerminalAuthRouter",
     "TerminalBehaviorRouter",
+    "TerminalBehaviorQueryRouter",
     "TerminalFileRouter",
     "TerminalProfileRouter",
     "TerminalSleepPreferenceRouter",

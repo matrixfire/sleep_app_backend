@@ -7,6 +7,11 @@ from .log_repository import (
     UserPlayLogCRUD,
     UserShareLogCRUD,
 )
+from .behavior_query_repository import (
+    UserBrowseHistoryCRUD,
+    UserFavoriteHistoryCRUD,
+    UserPlayHistoryCRUD,
+)
 from .focus_repository import UserFocusRecordCRUD
 from .breath_repository import UserBreathRecordCRUD
 from .nap_repository import UserNapRecordCRUD
@@ -28,6 +33,9 @@ __all__ = [
     "UserMeditationRecordCRUD",
     "UserMixCRUD",
     "UserMixItemCRUD",
+    "UserFavoriteHistoryCRUD",
+    "UserPlayHistoryCRUD",
+    "UserBrowseHistoryCRUD",
     "UserFavoriteCurrentCRUD",
     "UserFavoriteLogCRUD",
     "UserPlayLogCRUD",

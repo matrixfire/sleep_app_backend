@@ -4,6 +4,7 @@ from app.api.v1.module_ym_app_admin.platform_settings import daily_recommend_ter
 from app.api.v1.module_ym_app_admin.user_manage.api import (
     TerminalAdminRouter,
     TerminalAuthRouter,
+    TerminalBehaviorQueryRouter,
     TerminalBehaviorRouter,
     TerminalBreathRecordRouter,
     TerminalBreathPreferenceRouter,
@@ -38,6 +39,7 @@ terminal_router.include_router(TerminalMeditationPreferenceRouter)
 terminal_router.include_router(TerminalMeditationRecordRouter)
 terminal_router.include_router(TerminalMixAdminRouter)
 terminal_router.include_router(TerminalBehaviorRouter)
+terminal_router.include_router(TerminalBehaviorQueryRouter)
 terminal_router.include_router(TerminalFileRouter)
 terminal_router.include_router(daily_recommend_terminal_router)
 terminal_router.include_router(TerminalAdminRouter)

@@ -193,3 +193,11 @@
   * 新增混音独立四层：schema/repository/service/api，并提供 C 端 CRUD（创建、列表、详情、更新、删除）接口。
   * 新增运营端只读接口 `GET /terminal/admin/user/{id}/mix/list`，沿用现有 admin 路由规范与 `AuthPermission(["module_terminal:user:detail"])` 鉴权。
   * 在服务层加入 IDOR 防护（非本人 `mix_id` 拒绝访问）与高标准校验（sound_id 去重、volume 0-100、更新 payload 不能为空），专项回归 4 条全通过。
+
+**[2026-04-24 11:20:42]**
+* Goal: 按默认口径补齐 `#105/#164` 行为部分的 C 端查询闭环，为 `user_manage` 封板提供“我的收藏/历史”查询能力。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/behavior_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/behavior_query_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/behavior_query_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/behavior_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/router.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/__init__.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增终端查询接口：`GET /terminal/behavior/favorite/list`、`GET /terminal/behavior/history/play`、`GET /terminal/behavior/history/browse`，统一使用 `get_current_terminal_user` 鉴权与分页返回。
+  * 采用独立 `api/service/repository` 物理隔离实现行为查询；收藏列表基于收藏行为日志“最新动作”推导当前收藏态，历史列表返回 play/browse 时间倒序数据。
+  * 补充未鉴权与查询回显测试，联动已有行为触发接口回归，专项结果 4 条全通过。
