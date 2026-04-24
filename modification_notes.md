@@ -201,3 +201,35 @@
   * 新增终端查询接口：`GET /terminal/behavior/favorite/list`、`GET /terminal/behavior/history/play`、`GET /terminal/behavior/history/browse`，统一使用 `get_current_terminal_user` 鉴权与分页返回。
   * 采用独立 `api/service/repository` 物理隔离实现行为查询；收藏列表基于收藏行为日志“最新动作”推导当前收藏态，历史列表返回 play/browse 时间倒序数据。
   * 补充未鉴权与查询回显测试，联动已有行为触发接口回归，专项结果 4 条全通过。
+
+**[2026-04-24 14:46:42]**
+* Goal: 落地 `#190` 消息管理 MVP（B 端），补齐发布/下线/删除约束并完成接口测试，确保后续 `#251` 可直接消费。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/message_manage/__init__.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/router.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/api/admin_api.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/models/__init__.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/models/message.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/repositories/message_repository.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/schemas/message_schema.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/services/message_service.py`, `backend/app/alembic/versions/20260424143000_add_terminal_message_manage_tables.py`, `backend/app/plugin/init_app.py`, `backend/app/api/v1/module_ym_app_admin/__init__.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新建 `message_manage` 独立四层并接入 `register_routers`，提供 B 端接口：创建、编辑、分页、发布、下线、删除（`/terminal/admin/message`）。
+  * 新增 `terminal_message`、`terminal_message_read_log` 两张表及 `(message_id, user_id)` 联合唯一约束，完成 Alembic 迁移脚本。
+  * 在服务层落地删除防误删规则（已发布必须先下线），并新增 2 条 B 端回归测试（鉴权 + 发布/下线/删除规则链路）。
+
+**[2026-04-24 15:08:15]**
+* Goal: 落地 `#251` C 端我的消息消费侧 MVP，补齐列表可见性、幂等已读与未读红点计数接口。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/message_manage/api/client_api.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/services/client_message_service.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/repositories/client_message_repository.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/schemas/client_message_schema.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/router.py`, `backend/app/api/v1/module_ym_app_admin/message_manage/services/message_service.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增 C 端接口：`GET /terminal/message/list`、`POST /terminal/message/{id}/read`、`GET /terminal/message/unread/count`，统一使用 `get_current_terminal_user`。
+  * 严格实现可见性过滤：仅 `publish_status=1` 且满足 `ALL` 或 `USER+target_user_id=当前用户`；列表返回 `is_read`，已读接口幂等写入 read_log。
+  * 新增 2 条 C 端测试（未鉴权 + 可见性/幂等已读/未读计数主链路）并通过消息专项回归。
+
+**[2026-04-24 15:43:13]**
+* Goal: 落地 `#211` 留言管理 MVP，按模块隔离完成 C/B 端 CRUD 主链路与两态处理流转，不引入图片上传逻辑复杂度。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/feedback_manage/__init__.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/router.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/api/client_api.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/api/admin_api.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/models/__init__.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/models/feedback.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/repositories/feedback_repository.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/services/client_service.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/services/admin_service.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/schemas/client_schema.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/schemas/admin_schema.py`, `backend/app/api/v1/module_ym_app_admin/__init__.py`, `backend/app/plugin/init_app.py`, `backend/app/alembic/versions/20260424153000_add_terminal_feedback_table.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新建 `feedback_manage` 独立模块并接入主路由，新增 C 端接口：`POST /terminal/feedback`、`GET /terminal/feedback/list`，其中 `image_url` 仅按字符串接收落库，不做上传处理。
+  * 新增 B 端接口：`GET /terminal/admin/feedback/list`、`POST /terminal/admin/feedback/{id}/resolve`，状态流转仅支持 `PENDING -> RESOLVED`。
+  * 新增留言表迁移与 MVP 测试（未鉴权、C 端提交/本人历史隔离、B 端全量列表与处理流转），消息+留言专项回归 6 条全部通过。
+
+**[2026-04-24 16:10:08]**
+* Goal: 完成 `#246` 设备管理 V0.2 极简占位版，以纯 CRUD 支撑 C/B 端页面展示并严格避免任何硬件通信逻辑。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/device_manage/__init__.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/router.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/api/client_api.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/api/admin_api.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/models/__init__.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/models/device.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/repositories/device_repository.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/services/client_service.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/services/admin_service.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/schemas/client_schema.py`, `backend/app/api/v1/module_ym_app_admin/device_manage/schemas/admin_schema.py`, `backend/app/api/v1/module_ym_app_admin/__init__.py`, `backend/app/plugin/init_app.py`, `backend/app/alembic/versions/20260424170000_add_terminal_device_table.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新建 `terminal_device` 表并新增字段 `user_id/device_sn/device_type/status/bind_time`，用于“虚拟物品绑定”台账，不包含任何设备协议实现。
+  * 新增 C 端接口：`POST /terminal/device/bind`、`POST /terminal/device/unbind`、`GET /terminal/device/list`（解绑采用软删除位 `is_deleted=1`）。
+  * 新增 B 端接口：`GET /terminal/admin/device/list`，并补齐设备 CRUD 测试（未鉴权、绑定、越权解绑拦截、解绑后查询、后台台账分页）。

@@ -75,6 +75,19 @@ TERMINAL_ADMIN_USER_FAVORITE_LOGS = "/terminal/admin/user/{id}/favorite/logs"
 TERMINAL_ADMIN_USER_PLAY_LOGS = "/terminal/admin/user/{id}/play/logs"
 TERMINAL_ADMIN_USER_BROWSE_LOGS = "/terminal/admin/user/{id}/browse/logs"
 TERMINAL_ADMIN_USER_SHARE_LOGS = "/terminal/admin/user/{id}/share/logs"
+TERMINAL_ADMIN_MESSAGE = "/terminal/admin/message"
+TERMINAL_ADMIN_MESSAGE_LIST = "/terminal/admin/message/list"
+TERMINAL_CLIENT_MESSAGE_LIST = "/terminal/message/list"
+TERMINAL_CLIENT_MESSAGE_READ = "/terminal/message/{id}/read"
+TERMINAL_CLIENT_MESSAGE_UNREAD_COUNT = "/terminal/message/unread/count"
+TERMINAL_FEEDBACK = "/terminal/feedback"
+TERMINAL_FEEDBACK_LIST = "/terminal/feedback/list"
+TERMINAL_ADMIN_FEEDBACK_LIST = "/terminal/admin/feedback/list"
+TERMINAL_ADMIN_FEEDBACK_RESOLVE = "/terminal/admin/feedback/{id}/resolve"
+TERMINAL_DEVICE_BIND = "/terminal/device/bind"
+TERMINAL_DEVICE_UNBIND = "/terminal/device/unbind"
+TERMINAL_DEVICE_LIST = "/terminal/device/list"
+TERMINAL_ADMIN_DEVICE_LIST = "/terminal/admin/device/list"
 TERMINAL_BEHAVIOR_FAVORITE = "/terminal/behavior/favorite"
 TERMINAL_BEHAVIOR_PLAY = "/terminal/behavior/play"
 TERMINAL_BEHAVIOR_BROWSE = "/terminal/behavior/browse"
@@ -1539,6 +1552,342 @@ def test_terminal_behavior_history_play_and_browse_list(test_client: TestClient)
     browse_body = r_browse_history.json()
     _assert_success_envelope(browse_body)
     assert any(item.get("sound_id") == sound_id for item in browse_body["data"]["items"])
+
+
+def test_terminal_admin_message_unauthorized(test_client: TestClient) -> None:
+    r = test_client.get(TERMINAL_ADMIN_MESSAGE_LIST)
+    assert r.status_code == 401
+
+
+def test_terminal_admin_message_crud_publish_offline_delete_rule(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    headers = _auth_headers(admin_token)
+    _, target_user_id = _login_and_get_terminal_user_id(test_client)
+
+    r_create = test_client.post(
+        TERMINAL_ADMIN_MESSAGE,
+        headers=headers,
+        json={
+            "title": "m1",
+            "content": "hello message",
+            "publish_scope": "USER",
+            "target_user_id": target_user_id,
+        },
+    )
+    assert r_create.status_code == 200, r_create.text
+    create_body = r_create.json()
+    _assert_success_envelope(create_body)
+    message_id = create_body["data"]["id"]
+    assert create_body["data"]["publish_status"] == 0
+
+    r_bad_scope = test_client.post(
+        TERMINAL_ADMIN_MESSAGE,
+        headers=headers,
+        json={
+            "title": "m2",
+            "content": "scope invalid",
+            "publish_scope": "USER",
+        },
+    )
+    assert r_bad_scope.status_code == 422
+
+    r_list = test_client.get(
+        TERMINAL_ADMIN_MESSAGE_LIST,
+        headers=headers,
+        params={"page_no": 1, "page_size": 20},
+    )
+    assert r_list.status_code == 200, r_list.text
+    list_body = r_list.json()
+    _assert_success_envelope(list_body)
+    assert any(item.get("id") == message_id for item in list_body["data"]["items"])
+
+    r_publish = test_client.post(f"{TERMINAL_ADMIN_MESSAGE}/{message_id}/publish", headers=headers)
+    assert r_publish.status_code == 200, r_publish.text
+    publish_body = r_publish.json()
+    _assert_success_envelope(publish_body)
+    assert publish_body["data"]["publish_status"] == 1
+
+    r_delete_published = test_client.delete(f"{TERMINAL_ADMIN_MESSAGE}/{message_id}", headers=headers)
+    assert r_delete_published.status_code >= 400
+    delete_body = r_delete_published.json()
+    assert delete_body.get("success") is False
+
+    r_offline = test_client.post(f"{TERMINAL_ADMIN_MESSAGE}/{message_id}/offline", headers=headers)
+    assert r_offline.status_code == 200, r_offline.text
+    offline_body = r_offline.json()
+    _assert_success_envelope(offline_body)
+    assert offline_body["data"]["publish_status"] == 2
+
+    r_delete = test_client.delete(f"{TERMINAL_ADMIN_MESSAGE}/{message_id}", headers=headers)
+    assert r_delete.status_code == 200, r_delete.text
+    assert r_delete.json().get("success") is True
+
+
+def test_terminal_client_message_unauthorized(test_client: TestClient) -> None:
+    assert test_client.get(TERMINAL_CLIENT_MESSAGE_LIST).status_code == 401
+    assert test_client.get(TERMINAL_CLIENT_MESSAGE_UNREAD_COUNT).status_code == 401
+    assert (
+        test_client.post(TERMINAL_CLIENT_MESSAGE_READ.format(id=1)).status_code == 401
+    )
+
+
+def test_terminal_client_message_list_read_and_unread_count(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    admin_headers = _auth_headers(admin_token)
+
+    user1_tokens = _login(test_client, f"pytest-msg-u1-{uuid.uuid4()}")
+    user1_headers = _auth_headers(user1_tokens["access_token"])
+    user1_me = test_client.get(TERMINAL_PROFILE_ME, headers=user1_headers)
+    assert user1_me.status_code == 200, user1_me.text
+    user1_id = user1_me.json()["data"]["id"]
+
+    user2_tokens = _login(test_client, f"pytest-msg-u2-{uuid.uuid4()}")
+    user2_headers = _auth_headers(user2_tokens["access_token"])
+    user2_me = test_client.get(TERMINAL_PROFILE_ME, headers=user2_headers)
+    assert user2_me.status_code == 200, user2_me.text
+    user2_id = user2_me.json()["data"]["id"]
+
+    r_all = test_client.post(
+        TERMINAL_ADMIN_MESSAGE,
+        headers=admin_headers,
+        json={"title": "all", "content": "all-content", "publish_scope": "ALL"},
+    )
+    assert r_all.status_code == 200, r_all.text
+    msg_all_id = r_all.json()["data"]["id"]
+    assert test_client.post(
+        f"{TERMINAL_ADMIN_MESSAGE}/{msg_all_id}/publish", headers=admin_headers
+    ).status_code == 200
+
+    r_u1 = test_client.post(
+        TERMINAL_ADMIN_MESSAGE,
+        headers=admin_headers,
+        json={
+            "title": "u1",
+            "content": "u1-content",
+            "publish_scope": "USER",
+            "target_user_id": user1_id,
+        },
+    )
+    assert r_u1.status_code == 200, r_u1.text
+    msg_u1_id = r_u1.json()["data"]["id"]
+    assert test_client.post(
+        f"{TERMINAL_ADMIN_MESSAGE}/{msg_u1_id}/publish", headers=admin_headers
+    ).status_code == 200
+
+    r_u2 = test_client.post(
+        TERMINAL_ADMIN_MESSAGE,
+        headers=admin_headers,
+        json={
+            "title": "u2",
+            "content": "u2-content",
+            "publish_scope": "USER",
+            "target_user_id": user2_id,
+        },
+    )
+    assert r_u2.status_code == 200, r_u2.text
+    msg_u2_id = r_u2.json()["data"]["id"]
+    assert test_client.post(
+        f"{TERMINAL_ADMIN_MESSAGE}/{msg_u2_id}/publish", headers=admin_headers
+    ).status_code == 200
+
+    r_draft = test_client.post(
+        TERMINAL_ADMIN_MESSAGE,
+        headers=admin_headers,
+        json={"title": "draft", "content": "draft-content", "publish_scope": "ALL"},
+    )
+    assert r_draft.status_code == 200, r_draft.text
+
+    r_offline = test_client.post(
+        TERMINAL_ADMIN_MESSAGE,
+        headers=admin_headers,
+        json={"title": "offline", "content": "offline-content", "publish_scope": "ALL"},
+    )
+    assert r_offline.status_code == 200, r_offline.text
+    msg_offline_id = r_offline.json()["data"]["id"]
+    assert test_client.post(
+        f"{TERMINAL_ADMIN_MESSAGE}/{msg_offline_id}/publish", headers=admin_headers
+    ).status_code == 200
+    assert test_client.post(
+        f"{TERMINAL_ADMIN_MESSAGE}/{msg_offline_id}/offline", headers=admin_headers
+    ).status_code == 200
+
+    r_u1_list = test_client.get(
+        TERMINAL_CLIENT_MESSAGE_LIST,
+        headers=user1_headers,
+        params={"page_no": 1, "page_size": 20},
+    )
+    assert r_u1_list.status_code == 200, r_u1_list.text
+    u1_body = r_u1_list.json()
+    _assert_success_envelope(u1_body)
+    u1_items = u1_body["data"]["items"]
+    u1_ids = {item["id"] for item in u1_items}
+    assert msg_all_id in u1_ids
+    assert msg_u1_id in u1_ids
+    assert msg_u2_id not in u1_ids
+    assert msg_offline_id not in u1_ids
+    assert all(item["is_read"] == 0 for item in u1_items if item["id"] in (msg_all_id, msg_u1_id))
+
+    r_unread_before = test_client.get(TERMINAL_CLIENT_MESSAGE_UNREAD_COUNT, headers=user1_headers)
+    assert r_unread_before.status_code == 200, r_unread_before.text
+    assert r_unread_before.json()["data"]["unread_count"] >= 2
+
+    r_read_once = test_client.post(
+        TERMINAL_CLIENT_MESSAGE_READ.format(id=msg_u1_id), headers=user1_headers
+    )
+    assert r_read_once.status_code == 200, r_read_once.text
+    r_read_twice = test_client.post(
+        TERMINAL_CLIENT_MESSAGE_READ.format(id=msg_u1_id), headers=user1_headers
+    )
+    assert r_read_twice.status_code == 200, r_read_twice.text
+
+    r_u1_after = test_client.get(
+        TERMINAL_CLIENT_MESSAGE_LIST,
+        headers=user1_headers,
+        params={"page_no": 1, "page_size": 20},
+    )
+    assert r_u1_after.status_code == 200, r_u1_after.text
+    after_items = r_u1_after.json()["data"]["items"]
+    after_map = {item["id"]: item for item in after_items}
+    assert after_map[msg_u1_id]["is_read"] == 1
+
+    r_unread_after = test_client.get(TERMINAL_CLIENT_MESSAGE_UNREAD_COUNT, headers=user1_headers)
+    assert r_unread_after.status_code == 200, r_unread_after.text
+    assert r_unread_after.json()["data"]["unread_count"] >= 1
+
+    r_read_forbidden = test_client.post(
+        TERMINAL_CLIENT_MESSAGE_READ.format(id=msg_u2_id), headers=user1_headers
+    )
+    assert r_read_forbidden.status_code >= 400
+    assert r_read_forbidden.json().get("success") is False
+
+
+def test_terminal_feedback_unauthorized(test_client: TestClient) -> None:
+    assert test_client.post(TERMINAL_FEEDBACK, json={"content": "x"}).status_code == 401
+    assert test_client.get(TERMINAL_FEEDBACK_LIST).status_code == 401
+    assert test_client.get(TERMINAL_ADMIN_FEEDBACK_LIST).status_code == 401
+
+
+def test_terminal_feedback_client_and_admin_flow(test_client: TestClient) -> None:
+    user1_tokens = _login(test_client, f"pytest-feedback-u1-{uuid.uuid4()}")
+    user1_headers = _auth_headers(user1_tokens["access_token"])
+    user2_tokens = _login(test_client, f"pytest-feedback-u2-{uuid.uuid4()}")
+    user2_headers = _auth_headers(user2_tokens["access_token"])
+    admin_headers = _auth_headers(_admin_login(test_client))
+
+    r_invalid = test_client.post(
+        TERMINAL_FEEDBACK,
+        headers=user1_headers,
+        json={"content": ""},
+    )
+    assert r_invalid.status_code == 422
+
+    r_u1 = test_client.post(
+        TERMINAL_FEEDBACK,
+        headers=user1_headers,
+        json={"content": "u1 feedback", "image_url": "https://example.com/a.png"},
+    )
+    assert r_u1.status_code == 200, r_u1.text
+    u1_feedback_id = r_u1.json()["data"]["id"]
+    assert r_u1.json()["data"]["feedback_status"] == "PENDING"
+
+    r_u2 = test_client.post(
+        TERMINAL_FEEDBACK,
+        headers=user2_headers,
+        json={"content": "u2 feedback"},
+    )
+    assert r_u2.status_code == 200, r_u2.text
+    u2_feedback_id = r_u2.json()["data"]["id"]
+
+    r_my_list = test_client.get(TERMINAL_FEEDBACK_LIST, headers=user1_headers)
+    assert r_my_list.status_code == 200, r_my_list.text
+    my_items = r_my_list.json()["data"]
+    my_ids = {item["id"] for item in my_items}
+    assert u1_feedback_id in my_ids
+    assert u2_feedback_id not in my_ids
+
+    r_admin_list = test_client.get(
+        TERMINAL_ADMIN_FEEDBACK_LIST,
+        headers=admin_headers,
+        params={"page_no": 1, "page_size": 20},
+    )
+    assert r_admin_list.status_code == 200, r_admin_list.text
+    admin_items = r_admin_list.json()["data"]["items"]
+    assert any(item["id"] == u1_feedback_id for item in admin_items)
+    assert any(item["id"] == u2_feedback_id for item in admin_items)
+
+    r_resolve = test_client.post(
+        TERMINAL_ADMIN_FEEDBACK_RESOLVE.format(id=u1_feedback_id),
+        headers=admin_headers,
+    )
+    assert r_resolve.status_code == 200, r_resolve.text
+    assert r_resolve.json()["data"]["feedback_status"] == "RESOLVED"
+
+    r_filtered = test_client.get(
+        TERMINAL_ADMIN_FEEDBACK_LIST,
+        headers=admin_headers,
+        params={"page_no": 1, "page_size": 20, "feedback_status": "RESOLVED"},
+    )
+    assert r_filtered.status_code == 200, r_filtered.text
+    filtered_items = r_filtered.json()["data"]["items"]
+    assert any(item["id"] == u1_feedback_id for item in filtered_items)
+
+
+def test_terminal_device_unauthorized(test_client: TestClient) -> None:
+    assert test_client.post(TERMINAL_DEVICE_BIND, json={}).status_code == 401
+    assert test_client.post(TERMINAL_DEVICE_UNBIND, json={"device_id": 1}).status_code == 401
+    assert test_client.get(TERMINAL_DEVICE_LIST).status_code == 401
+    assert test_client.get(TERMINAL_ADMIN_DEVICE_LIST).status_code == 401
+
+
+def test_terminal_device_bind_unbind_and_list_flow(test_client: TestClient) -> None:
+    user1_tokens = _login(test_client, f"pytest-device-u1-{uuid.uuid4()}")
+    user1_headers = _auth_headers(user1_tokens["access_token"])
+    user2_tokens = _login(test_client, f"pytest-device-u2-{uuid.uuid4()}")
+    user2_headers = _auth_headers(user2_tokens["access_token"])
+    admin_headers = _auth_headers(_admin_login(test_client))
+
+    r_bind = test_client.post(
+        TERMINAL_DEVICE_BIND,
+        headers=user1_headers,
+        json={"device_sn": "SN-U1-001", "device_type": "SLEEP_BOX", "status": "ONLINE"},
+    )
+    assert r_bind.status_code == 200, r_bind.text
+    bind_body = r_bind.json()
+    _assert_success_envelope(bind_body)
+    device_id = bind_body["data"]["id"]
+
+    r_my_list = test_client.get(TERMINAL_DEVICE_LIST, headers=user1_headers)
+    assert r_my_list.status_code == 200, r_my_list.text
+    my_items = r_my_list.json()["data"]
+    assert any(item["id"] == device_id for item in my_items)
+
+    r_idor_unbind = test_client.post(
+        TERMINAL_DEVICE_UNBIND,
+        headers=user2_headers,
+        json={"device_id": device_id},
+    )
+    assert r_idor_unbind.status_code >= 400
+    assert r_idor_unbind.json().get("success") is False
+
+    r_unbind = test_client.post(
+        TERMINAL_DEVICE_UNBIND,
+        headers=user1_headers,
+        json={"device_id": device_id},
+    )
+    assert r_unbind.status_code == 200, r_unbind.text
+
+    r_after = test_client.get(TERMINAL_DEVICE_LIST, headers=user1_headers)
+    assert r_after.status_code == 200, r_after.text
+    after_items = r_after.json()["data"]
+    assert all(item["id"] != device_id for item in after_items)
+
+    r_admin = test_client.get(
+        TERMINAL_ADMIN_DEVICE_LIST,
+        headers=admin_headers,
+        params={"page_no": 1, "page_size": 20},
+    )
+    assert r_admin.status_code == 200, r_admin.text
+    _assert_success_envelope(r_admin.json())
 
 
 def test_terminal_daily_recommend_unauthorized(test_client: TestClient) -> None:
