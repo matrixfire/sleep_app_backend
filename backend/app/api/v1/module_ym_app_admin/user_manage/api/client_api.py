@@ -14,6 +14,7 @@ from app.api.v1.module_system.auth.schema import (
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     PhoneCodeSendInSchema,
     PhoneCodeSendOutSchema,
+    PhoneLoginOutSchema,
     PhoneLoginInSchema,
     TerminalAuthSchema,
     TerminalBrowseLogTriggerSchema,
@@ -110,14 +111,16 @@ async def terminal_phone_code_send_controller(
         phone=payload.phone,
         scene=payload.scene or "app_login",
     )
-    return SuccessResponse(data=data.model_dump(), msg="验证码发送成功")
+    response_data = data.model_dump()
+    response_data["status_code"] = 200
+    return SuccessResponse(data=response_data, msg="验证码发送成功")
 
 
 @TerminalAuthRouter.post(
     "/phone/login",
     summary="APP 手机验证码登录",
     description="校验短信验证码后，执行终端用户注册/登录并返回 JWT",
-    response_model=ResponseSchema[JWTOutSchema],
+    response_model=ResponseSchema[PhoneLoginOutSchema],
 )
 async def terminal_phone_login_controller(
     request: Request,
@@ -133,7 +136,9 @@ async def terminal_phone_login_controller(
         code=payload.code,
         scene=payload.scene or "app_login",
     )
-    return SuccessResponse(data=token.model_dump(), msg="登录成功")
+    data = token.model_dump()
+    data["status_code"] = 200
+    return SuccessResponse(data=data, msg="登录成功")
 
 
 @TerminalAuthRouter.post(

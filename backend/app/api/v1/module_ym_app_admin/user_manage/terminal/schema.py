@@ -46,6 +46,17 @@ class PhoneCodeSendOutSchema(BaseModel):
 
     cooldown_seconds: int = Field(..., description="允许再次发送前的冷却时间（秒）")
     expire_seconds: int = Field(..., description="验证码有效期（秒）")
+    status_code: int = Field(default=200, description="业务数据内状态码，便于前端解构")
+
+
+class PhoneLoginOutSchema(BaseModel):
+    """APP 手机验证码登录响应数据。"""
+
+    access_token: str = Field(..., min_length=1, description="访问 token")
+    refresh_token: str = Field(..., min_length=1, description="刷新 token")
+    token_type: str = Field(default="Bearer", description="token 类型")
+    expires_in: int = Field(..., gt=0, description="过期时间(秒)")
+    status_code: int = Field(default=200, description="业务数据内状态码，便于前端解构")
 
 
 class PhoneLoginInSchema(BaseModel):
