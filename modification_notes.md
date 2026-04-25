@@ -255,3 +255,10 @@
   * 新增 `PhoneLoginOutSchema`，并在 `PhoneCodeSendOutSchema` 中增加 `status_code` 字段用于 data 内解构。
   * 调整 `/terminal/auth/phone/code/send`、`/terminal/auth/phone/login` 控制器返回，显式在 `data.status_code` 写入 `200`。
   * 回归运行手机号认证相关用例，4 条全部通过。
+
+**[2026-04-25 16:17:41]**
+* Goal: 为终端资料与偏好更新接口加固白名单边界，确保未知字段直接 422，防止静默透传或误用。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `modification_notes.md`
+* Action:
+  * 为 `TerminalProfileUpdateSchema` 增加 `extra="forbid"`，`PATCH /terminal/profile/me` 对非白名单字段返回 422。
+  * 为 `TerminalPreferenceUpdateSchema` 增加 `extra="forbid"`，`PATCH /terminal/profile/preference` 对非定义字段返回 422。

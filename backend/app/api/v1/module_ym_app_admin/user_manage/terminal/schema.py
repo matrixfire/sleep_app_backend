@@ -94,6 +94,8 @@ class TerminalProfileOutSchema(BaseModel):
 class TerminalProfileUpdateSchema(BaseModel):
     """更新个人资料（仅允许改安全字段）"""
 
+    model_config = ConfigDict(extra="forbid")
+
     nickname: str | None = Field(default=None, max_length=64, description="昵称")
     avatar_url: str | None = Field(default=None, max_length=512, description="头像 URL")
     gender: str | None = Field(default=None, description="0/1/2")
@@ -151,6 +153,8 @@ class TerminalPreferenceOutSchema(BaseModel):
 
 class TerminalPreferenceUpdateSchema(BaseModel):
     """终端用户首页空间偏好更新（v0.1）。"""
+
+    model_config = ConfigDict(extra="forbid")
 
     pref_sound_id: int | None = Field(default=None, ge=1, description="偏好声音 ID")
     is_sleep_on: int | None = Field(default=None, description="睡眠开关：0关 1开")
