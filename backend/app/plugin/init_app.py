@@ -145,6 +145,7 @@ def register_routers(app: FastAPI) -> None:
     from app.api.v1.module_ym_app_admin.device_manage import terminal_device_router
     from app.api.v1.module_ym_app_admin.feedback_manage import terminal_feedback_router
     from app.api.v1.module_ym_app_admin.message_manage import terminal_message_router
+    from app.api.v1.module_ym_app_admin.recommendation_manage import terminal_recommendation_router
     from app.api.v1.module_ym_app_admin.user_manage import terminal_router
 
     _http_limiter = []
@@ -158,6 +159,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(terminal_message_router, dependencies=_http_limiter)
     app.include_router(terminal_feedback_router, dependencies=_http_limiter)
     app.include_router(terminal_device_router, dependencies=_http_limiter)
+    app.include_router(terminal_recommendation_router, dependencies=_http_limiter)
 
     from app.plugin.module_ai.chat.ws import WS_AI
 

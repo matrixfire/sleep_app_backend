@@ -29,6 +29,9 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.log_event_service impor
     BEHAVIOR_LOGIN,
     TerminalBehaviorLogEventService,
 )
+from app.api.v1.module_ym_app_admin.recommendation_manage.services.client_service import (
+    RecommendationClientService,
+)
 from app.api.v1.module_ym_app_admin.platform_settings.daily_recommend.service import (
     DailyRecommendService,
 )
@@ -96,6 +99,9 @@ TERMINAL_BEHAVIOR_FAVORITE_LIST = "/terminal/behavior/favorite/list"
 TERMINAL_BEHAVIOR_HISTORY_PLAY = "/terminal/behavior/history/play"
 TERMINAL_BEHAVIOR_HISTORY_BROWSE = "/terminal/behavior/history/browse"
 TERMINAL_DAILY_RECOMMEND_TODAY = "/terminal/daily-recommend/today"
+TERMINAL_RECOMMENDATION_TODAY = "/terminal/recommendation/today"
+TERMINAL_ADMIN_RECOMMENDATION = "/terminal/admin/recommendation"
+TERMINAL_ADMIN_RECOMMENDATION_LIST = "/terminal/admin/recommendation/list"
 ADMIN_LOGIN = "/system/auth/login"
 
 
@@ -1946,6 +1952,119 @@ async def test_daily_recommend_service_fallback_returns_dummy() -> None:
     assert data.is_dummy is True
     assert data.source == "dummy"
     assert data.title
+
+
+def test_terminal_recommendation_today_unauthorized(test_client: TestClient) -> None:
+    r = test_client.get(TERMINAL_RECOMMENDATION_TODAY)
+    assert r.status_code == 401
+
+
+def test_terminal_recommendation_today_priority_by_span(test_client: TestClient) -> None:
+    admin_headers = {"Authorization": f"Bearer {_admin_login(test_client)}"}
+    tokens = _login(test_client, f"pytest-rec-span-{uuid.uuid4()}")
+    user_headers = _auth_headers(tokens["access_token"])
+    today = date.today().isoformat()
+    long_range_end = date(date.today().year + 1, date.today().month, date.today().day).isoformat()
+
+    r1 = test_client.post(
+        TERMINAL_ADMIN_RECOMMENDATION,
+        headers=admin_headers,
+        json={
+            "title": "年度通用推荐",
+            "author": "Ops",
+            "summary": "跨度很大",
+            "start_date": today,
+            "end_date": long_range_end,
+            "repeat_mode": 1,
+            "status": 1,
+            "sort_weight": 1,
+        },
+    )
+    assert r1.status_code == 200, r1.text
+
+    r2 = test_client.post(
+        TERMINAL_ADMIN_RECOMMENDATION,
+        headers=admin_headers,
+        json={
+            "title": "今日专属推荐",
+            "author": "Ops",
+            "summary": "跨度最小",
+            "start_date": today,
+            "end_date": today,
+            "repeat_mode": 1,
+            "status": 1,
+            "sort_weight": 999,
+        },
+    )
+    assert r2.status_code == 200, r2.text
+
+    r_today = test_client.get(TERMINAL_RECOMMENDATION_TODAY, headers=user_headers)
+    assert r_today.status_code == 200, r_today.text
+    body = r_today.json()
+    _assert_success_envelope(body)
+    assert body["data"] is not None
+    assert body["data"]["title"] == "今日专属推荐"
+
+
+@pytest.mark.anyio
+async def test_recommendation_service_repeat_mode_every_other_day() -> None:
+    class _Row:
+        def __init__(
+            self,
+            row_id: int,
+            *,
+            start_date_value: date,
+            end_date_value: date,
+            repeat_mode_value: int,
+        ) -> None:
+            self.id = row_id
+            self.title = "R"
+            self.author = "A"
+            self.summary = "S"
+            self.background_image_url = None
+            self.source_id = None
+            self.start_date = start_date_value
+            self.end_date = end_date_value
+            self.repeat_mode = repeat_mode_value
+            self.status = 1
+            self.sort_weight = 100
+            self.is_deleted = 0
+
+    class _ScalarResult:
+        def __init__(self, row):
+            self._row = row
+
+        def first(self):
+            return self._row
+
+    class _ExecuteResult:
+        def __init__(self, row):
+            self._row = row
+
+        def scalars(self):
+            return _ScalarResult(self._row)
+
+    class _FakeSession:
+        def __init__(self, row):
+            self._row = row
+
+        async def execute(self, _stmt):
+            return _ExecuteResult(self._row)
+
+    start = date(2026, 4, 20)
+    hit_day = date(2026, 4, 22)  # diff=2 命中
+    miss_day = date(2026, 4, 21)  # diff=1 不命中
+    row = _Row(1, start_date_value=start, end_date_value=date(2026, 4, 30), repeat_mode_value=2)
+
+    hit_auth = SimpleNamespace(db=_FakeSession(row), check_data_scope=False)
+    hit = await RecommendationClientService.get_today_service(auth=hit_auth, current_date=hit_day)
+    assert hit is not None
+    assert hit["id"] == 1
+    assert hit["effect_date"] == hit_day.isoformat()
+
+    miss_auth = SimpleNamespace(db=_FakeSession(None), check_data_scope=False)
+    miss = await RecommendationClientService.get_today_service(auth=miss_auth, current_date=miss_day)
+    assert miss is None
 
 
 def test_terminal_controller_auth_boundary_guardrails() -> None:

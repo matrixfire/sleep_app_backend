@@ -269,3 +269,11 @@
 * Action:
   * 新增 `scripts/verify_profile_e2e.py`，基于 `requests` 实现发送验证码、手动输入验证码登录、提取 token 后顺序调用 5 个目标接口。
   * 为每次请求输出详细日志：Method、URL、Headers、JSON Body、HTTP 状态码与格式化响应 JSON，并加分割线便于控制台审阅。
+
+**[2026-04-25 19:02:23]**
+* Goal: 落地 `#210` 每日推荐管理独立模块，完成 B/C 端接口与 today 命中规则（跨度优先 + 隔1日重复）并补齐核心测试。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/recommendation_manage/models/recommendation.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/models/__init__.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/schemas/admin_schema.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/schemas/client_schema.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/schemas/__init__.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/repositories/recommendation_repository.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/repositories/__init__.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/services/admin_service.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/services/client_service.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/services/__init__.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/api/admin_api.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/api/client_api.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/router.py`, `backend/app/api/v1/module_ym_app_admin/recommendation_manage/__init__.py`, `backend/app/api/v1/module_ym_app_admin/__init__.py`, `backend/app/plugin/init_app.py`, `backend/app/alembic/versions/20260425190000_add_terminal_recommendation_table.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增 `recommendation_manage` 独立四层与路由聚合，提供 B 端 CRUD + 列表筛选和 C 端 `GET /terminal/recommendation/today`（未命中返回 `data: null`）。
+  * 在 today 查询中实现重复命中逻辑：`repeat_mode=1` 每日命中，`repeat_mode=2` 使用 `DATEDIFF` + `MOD` 判定隔1日命中；多条命中按“跨度小优先、权重次之、id兜底”排序。
+  * 新增 Alembic 迁移创建 `terminal_recommendation` 表与索引/约束，并补充测试覆盖 today 优先级与隔1日重复命中/不命中。
