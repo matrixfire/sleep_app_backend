@@ -262,3 +262,10 @@
 * Action:
   * 为 `TerminalProfileUpdateSchema` 增加 `extra="forbid"`，`PATCH /terminal/profile/me` 对非白名单字段返回 422。
   * 为 `TerminalPreferenceUpdateSchema` 增加 `extra="forbid"`，`PATCH /terminal/profile/preference` 对非定义字段返回 422。
+
+**[2026-04-25 17:08:06]**
+* Goal: 提供可独立运行的客户端 E2E 脚本，自动串联短信登录与资料/偏好 5 个基础接口验收，减少 Postman 手工操作成本。
+* Files Touched: `scripts/verify_profile_e2e.py`, `modification_notes.md`
+* Action:
+  * 新增 `scripts/verify_profile_e2e.py`，基于 `requests` 实现发送验证码、手动输入验证码登录、提取 token 后顺序调用 5 个目标接口。
+  * 为每次请求输出详细日志：Method、URL、Headers、JSON Body、HTTP 状态码与格式化响应 JSON，并加分割线便于控制台审阅。
