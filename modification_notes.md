@@ -233,3 +233,9 @@
   * 新建 `terminal_device` 表并新增字段 `user_id/device_sn/device_type/status/bind_time`，用于“虚拟物品绑定”台账，不包含任何设备协议实现。
   * 新增 C 端接口：`POST /terminal/device/bind`、`POST /terminal/device/unbind`、`GET /terminal/device/list`（解绑采用软删除位 `is_deleted=1`）。
   * 新增 B 端接口：`GET /terminal/admin/device/list`，并补齐设备 CRUD 测试（未鉴权、绑定、越权解绑拦截、解绑后查询、后台台账分页）。
+
+**[2026-04-25]**
+* Goal: 在 Windows 下用一键脚本启动后端，避免每次在 CMD 中手动输入 `uv run main.py run`。
+* Files Touched: `backend/run.bat`, `modification_notes.md`
+* Action:
+  * 新增 `backend/run.bat`：`cd` 到脚本所在目录后执行 `uv run main.py run`，非零退出时 `pause` 便于查看错误。
