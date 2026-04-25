@@ -1,5 +1,4 @@
 from app.api.v1.module_common.identity.schemas import IdentityAssertion
-from app.api.v1.module_common.sms_core import TencentSMSService, load_tencent_sms_config
 from app.config.setting import settings
 from app.core.exceptions import CustomException
 from app.core.logger import log
@@ -17,6 +16,15 @@ class SmsIdentityProvider:
             scene = kwargs.get("scene") or "app_login"
             if not isinstance(code, str) or not code:
                 raise CustomException(msg="sms provider 缺少验证码")
+            try:
+                from app.api.v1.module_common.sms_core import (
+                    TencentSMSService,
+                    load_tencent_sms_config,
+                )
+            except ModuleNotFoundError as exc:
+                log.warning("短信 SDK 不可用，自动降级为日志发送 phone={} err={}", phone, exc)
+                return IdentityAssertion(provider="sms", provider_uid=phone, union_id=None)
+
             config = load_tencent_sms_config()
             if settings.TENCENTSMS_ENABLE and config.is_ready:
                 try:

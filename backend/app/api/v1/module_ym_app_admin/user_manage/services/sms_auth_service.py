@@ -24,7 +24,7 @@ from app.core.exceptions import CustomException
 from app.core.redis_crud import RedisCURD
 
 PHONE_PATTERN = re.compile(r"^1\d{10}$")
-SMS_CODE_PATTERN = re.compile(r"^\d{4,6}$")
+SMS_CODE_PATTERN = re.compile(r"^\d{4}$")
 SMS_CODE_TTL_SECONDS = 300
 SMS_CODE_COOLDOWN_SECONDS = 60
 SMS_MAX_FAIL_COUNT = 5
@@ -57,7 +57,7 @@ class TerminalSmsAuthService:
     @classmethod
     def _validate_code(cls, code: str) -> None:
         if not SMS_CODE_PATTERN.match(code):
-            raise CustomException(msg="验证码格式不正确")
+            raise CustomException(msg="验证码格式不正确", status_code=400)
 
     @classmethod
     async def send_code_service(
@@ -73,9 +73,12 @@ class TerminalSmsAuthService:
         cooldown_key = _sms_cooldown_key(phone, sms_scene)
         if await redis_curd.exists(cooldown_key):
             ttl = await redis_curd.ttl(cooldown_key)
-            raise CustomException(msg=f"发送过于频繁，请{max(ttl, 1)}秒后重试")
+            raise CustomException(
+                msg=f"发送过于频繁，请{max(ttl, 1)}秒后重试",
+                status_code=400,
+            )
 
-        code = f"{random.randint(0, 999999):06d}"
+        code = f"{random.randint(0, 9999):04d}"
         code_key = _sms_code_key(phone, sms_scene)
         await redis_curd.set(code_key, code, expire=SMS_CODE_TTL_SECONDS)
         await redis_curd.set(
@@ -119,11 +122,11 @@ class TerminalSmsAuthService:
         if current_fail_count:
             fail_count = int(current_fail_count)
             if fail_count >= SMS_MAX_FAIL_COUNT:
-                raise CustomException(msg="验证码错误次数过多，请重新获取")
+                raise CustomException(msg="验证码错误次数过多，请重新获取", status_code=400)
 
         cached_code = await redis_curd.get(code_key)
         if cached_code is None:
-            raise CustomException(msg="验证码已过期，请重新获取")
+            raise CustomException(msg="验证码已过期，请重新获取", status_code=400)
 
         cached_code_text = (
             cached_code.decode("utf-8")
@@ -136,7 +139,7 @@ class TerminalSmsAuthService:
             if ttl > 0:
                 await redis.expire(fail_key, ttl)
             remain = max(SMS_MAX_FAIL_COUNT - int(fail_count), 0)
-            raise CustomException(msg=f"验证码错误，还可重试{remain}次")
+            raise CustomException(msg=f"验证码错误，还可重试{remain}次", status_code=400)
 
         await redis_curd.delete(code_key, fail_key)
         identity = await resolve_identity(

@@ -1193,7 +1193,7 @@ def test_terminal_phone_code_send_and_login_success(
 ) -> None:
     monkeypatch.setattr(
         "app.api.v1.module_ym_app_admin.user_manage.services.sms_auth_service.random.randint",
-        lambda _a, _b: 123456,
+        lambda _a, _b: 1234,
     )
     phone = _make_phone()
     r_send = test_client.post(
@@ -1207,7 +1207,7 @@ def test_terminal_phone_code_send_and_login_success(
 
     r_login = test_client.post(
         TERMINAL_PHONE_LOGIN,
-        json={"phone": phone, "code": "123456", "scene": "app_login"},
+        json={"phone": phone, "code": "1234", "scene": "app_login"},
     )
     assert r_login.status_code == 200, r_login.text
     login_body = r_login.json()
@@ -1224,16 +1224,16 @@ def test_terminal_phone_code_send_and_login_success(
 def test_terminal_phone_login_invalid_code(test_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "app.api.v1.module_ym_app_admin.user_manage.services.sms_auth_service.random.randint",
-        lambda _a, _b: 654321,
+        lambda _a, _b: 6543,
     )
     phone = _make_phone()
     send = test_client.post(TERMINAL_PHONE_CODE_SEND, json={"phone": phone})
     assert send.status_code == 200, send.text
     r_login = test_client.post(
         TERMINAL_PHONE_LOGIN,
-        json={"phone": phone, "code": "000000"},
+        json={"phone": phone, "code": "0000"},
     )
-    assert r_login.status_code >= 400
+    assert r_login.status_code == 400
     body = r_login.json()
     assert body.get("success") is False
     assert "验证码错误" in (body.get("msg") or "")
@@ -1243,12 +1243,24 @@ def test_terminal_phone_login_code_expired_or_missing(test_client: TestClient) -
     phone = _make_phone()
     r_login = test_client.post(
         TERMINAL_PHONE_LOGIN,
-        json={"phone": phone, "code": "123456"},
+        json={"phone": phone, "code": "1234"},
     )
-    assert r_login.status_code >= 400
+    assert r_login.status_code == 400
     body = r_login.json()
     assert body.get("success") is False
     assert "验证码已过期" in (body.get("msg") or "")
+
+
+def test_terminal_phone_code_send_too_frequent(test_client: TestClient) -> None:
+    phone = _make_phone()
+    first = test_client.post(TERMINAL_PHONE_CODE_SEND, json={"phone": phone})
+    assert first.status_code == 200, first.text
+
+    second = test_client.post(TERMINAL_PHONE_CODE_SEND, json={"phone": phone})
+    assert second.status_code == 400
+    body = second.json()
+    assert body.get("success") is False
+    assert "发送过于频繁" in (body.get("msg") or "")
 
 
 def test_behavior_payload_filters_unknown_fields() -> None:

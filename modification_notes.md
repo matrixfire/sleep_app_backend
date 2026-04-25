@@ -239,3 +239,11 @@
 * Files Touched: `backend/run.bat`, `modification_notes.md`
 * Action:
   * 新增 `backend/run.bat`：`cd` 到脚本所在目录后执行 `uv run main.py run`，非零退出时 `pause` 便于查看错误。
+
+**[2026-04-25 11:11:57]**
+* Goal: 对齐 APP 联调要求，修复手机验证码登录链路的位数约束与错误状态码，确保短信发送调用链可用。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/services/sms_auth_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/app/api/v1/module_common/identity/providers/sms_provider.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 将验证码改为严格 4 位（生成 + 校验），并将“发送频繁/验证码错误/验证码过期/错误次数过多”等拦截显式返回 `status_code=400`。
+  * 修复短信 provider 的 SDK 导入时机为懒加载：已安装并启用时走腾讯云发送，未安装时降级日志而不阻断接口。
+  * 更新并新增手机号登录相关测试（成功、错误码、过期、发送频繁），`uv run pytest tests/test_terminal.py -k "phone_*"` 目标用例通过。

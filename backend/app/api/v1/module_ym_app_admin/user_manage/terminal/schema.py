@@ -57,7 +57,7 @@ class PhoneLoginInSchema(BaseModel):
         max_length=20,
         description="手机号（目前按中国大陆手机号校验）",
     )
-    code: str = Field(..., min_length=4, max_length=6, description="短信验证码（4-6位）")
+    code: str = Field(..., min_length=4, max_length=4, description="短信验证码（4位数字）")
     scene: str | None = Field(
         default="app_login",
         max_length=32,
