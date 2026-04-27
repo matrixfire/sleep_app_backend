@@ -1,0 +1,9 @@
+RESOURCE_TYPES = {
+    "SOUND",
+    "MEDITATION",
+    "FOCUS_MUSIC",
+    "SLEEP_COURSE",
+    "NAP_COURSE",
+    "MIX",
+}
+

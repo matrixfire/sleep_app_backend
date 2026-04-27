@@ -256,6 +256,69 @@ class TerminalDashboardOutSchema(BaseModel):
     focus: TerminalDashboardFocusCardSchema
 
 
+class TerminalAdminDashboardOverviewSchema(BaseModel):
+    """运营端看板：用户概览。"""
+
+    last_login_time: datetime | None = Field(default=None, description="最近登录时间")
+    register_time: datetime | None = Field(default=None, description="注册时间")
+    status: str = Field(default="0", description="状态：0正常 1封禁 2已注销")
+    status_text: str = Field(default="正常", description="状态文案")
+
+
+class TerminalAdminDashboardEngagementSchema(BaseModel):
+    """运营端看板：打卡行为聚合。"""
+
+    sleep_record_total: int = Field(default=0, ge=0, description="累计睡眠记录数")
+    nap_record_total: int = Field(default=0, ge=0, description="累计小憩记录数")
+    focus_record_total: int = Field(default=0, ge=0, description="累计专注记录数")
+    meditation_record_total: int = Field(default=0, ge=0, description="累计冥想记录数")
+    breath_record_total: int = Field(default=0, ge=0, description="累计呼吸记录数")
+
+
+class TerminalAdminDashboardInteractionSchema(BaseModel):
+    """运营端看板：互动数据聚合。"""
+
+    feedback_total: int = Field(default=0, ge=0, description="累计留言数")
+    feedback_unread_total: int = Field(default=0, ge=0, description="未读留言数")
+    favorite_total: int = Field(default=0, ge=0, description="当前收藏数")
+    history_total: int = Field(default=0, ge=0, description="当前历史聚合条目数")
+
+
+class TerminalAdminDashboardRecentActivitySchema(BaseModel):
+    """运营端看板：最近行为时间。"""
+
+    last_feedback_time: datetime | None = Field(default=None, description="最近留言时间")
+    last_play_time: datetime | None = Field(default=None, description="最近播放时间")
+    last_browse_time: datetime | None = Field(default=None, description="最近浏览时间")
+
+
+class TerminalAdminDashboardOutSchema(BaseModel):
+    """运营端用户 Dashboard 聚合响应。"""
+
+    user_id: int = Field(..., description="终端用户ID")
+    overview: TerminalAdminDashboardOverviewSchema
+    engagement_summary: TerminalAdminDashboardEngagementSchema
+    interaction_summary: TerminalAdminDashboardInteractionSchema
+    recent_activity: TerminalAdminDashboardRecentActivitySchema
+
+
+class TerminalUserStatusActionInSchema(BaseModel):
+    """运营端状态动作入参。"""
+
+    operator_remark: str | None = Field(default=None, max_length=255, description="操作备注")
+    ban_reason: str | None = Field(default=None, max_length=255, description="封禁原因")
+
+
+class TerminalUserStatusActionOutSchema(BaseModel):
+    """运营端状态动作出参。"""
+
+    user_id: int = Field(..., description="终端用户ID")
+    from_status: str = Field(..., description="变更前状态")
+    to_status: str = Field(..., description="变更后状态")
+    effective_at: datetime = Field(..., description="生效时间")
+    operator_id: int = Field(..., description="操作人ID")
+
+
 class TerminalUserCreateSchema(BaseModel):
     """内部创建终端用户（微信首登）"""
 
@@ -451,6 +514,13 @@ class TerminalPlayLogTriggerSchema(BaseModel):
     sound_name: str | None = Field(default=None, max_length=100, description="声音名快照（可选）")
     channel_name: str | None = Field(default=None, max_length=50, description="频道名快照（可选）")
     category_path: str | None = Field(default=None, max_length=255, description="分类路径快照（可选）")
+    resource_type: str | None = Field(default=None, max_length=32, description="资源类型（可选）")
+    resource_id: str | None = Field(default=None, max_length=64, description="资源ID（可选）")
+    resource_title: str | None = Field(default=None, max_length=255, description="资源标题快照（可选）")
+    resource_cover_url: str | None = Field(
+        default=None, max_length=255, description="资源封面URL快照（可选）"
+    )
+    category_code: str | None = Field(default=None, max_length=64, description="分类编码（可选）")
 
 
 class TerminalBrowseLogTriggerSchema(BaseModel):
@@ -460,6 +530,13 @@ class TerminalBrowseLogTriggerSchema(BaseModel):
     sound_name: str | None = Field(default=None, max_length=100, description="声音名快照（可选）")
     channel_name: str | None = Field(default=None, max_length=50, description="频道名快照（可选）")
     category_path: str | None = Field(default=None, max_length=255, description="分类路径快照（可选）")
+    resource_type: str | None = Field(default=None, max_length=32, description="资源类型（可选）")
+    resource_id: str | None = Field(default=None, max_length=64, description="资源ID（可选）")
+    resource_title: str | None = Field(default=None, max_length=255, description="资源标题快照（可选）")
+    resource_cover_url: str | None = Field(
+        default=None, max_length=255, description="资源封面URL快照（可选）"
+    )
+    category_code: str | None = Field(default=None, max_length=64, description="分类编码（可选）")
 
 
 class TerminalShareLogTriggerSchema(BaseModel):
@@ -482,6 +559,16 @@ class TerminalUserQueryParam:
         phone: str | None = Query(None, description="手机号模糊"),
         unionid: str | None = Query(None, description="unionid 模糊"),
         status: str | None = Query(None, description="状态 0启用 1停用"),
+        register_time_start: DateTimeStr | None = Query(
+            None,
+            description="注册时间起（别名参数）",
+            examples=["2025-01-01 00:00:00"],
+        ),
+        register_time_end: DateTimeStr | None = Query(
+            None,
+            description="注册时间止（别名参数）",
+            examples=["2025-12-31 23:59:59"],
+        ),
         created_time: list[DateTimeStr] | None = Query(
             None,
             description="创建时间范围",
@@ -508,7 +595,9 @@ class TerminalUserQueryParam:
         self.unionid = (QueueEnum.like.value, unionid)
         self.status = (QueueEnum.eq.value, status)
         self.online_status = online_status
-        if created_time and len(created_time) == 2:
+        if register_time_start and register_time_end:
+            self.created_time = (QueueEnum.between.value, (register_time_start, register_time_end))
+        elif created_time and len(created_time) == 2:
             self.created_time = (QueueEnum.between.value, (created_time[0], created_time[1]))
         if updated_time and len(updated_time) == 2:
             self.updated_time = (QueueEnum.between.value, (updated_time[0], updated_time[1]))

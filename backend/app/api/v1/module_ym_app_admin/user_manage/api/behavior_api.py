@@ -32,7 +32,9 @@ async def terminal_behavior_favorite_list_controller(
 @TerminalBehaviorQueryRouter.get(
     "/history/play",
     summary="我的播放历史",
+    description="【已废弃】请迁移到 GET /terminal/history/list?action_type=PLAY，返回聚合去重后的最新历史。",
     response_model=ResponseSchema[PageResultSchema],
+    deprecated=True,
 )
 async def terminal_behavior_play_history_controller(
     page: Annotated[PaginationQueryParam, Depends()],
@@ -46,7 +48,9 @@ async def terminal_behavior_play_history_controller(
 @TerminalBehaviorQueryRouter.get(
     "/history/browse",
     summary="我的浏览历史",
+    description="【已废弃】请迁移到 GET /terminal/history/list?action_type=BROWSE，返回聚合去重后的最新历史。",
     response_model=ResponseSchema[PageResultSchema],
+    deprecated=True,
 )
 async def terminal_behavior_browse_history_controller(
     page: Annotated[PaginationQueryParam, Depends()],

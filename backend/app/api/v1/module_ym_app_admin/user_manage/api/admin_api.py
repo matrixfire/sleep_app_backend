@@ -13,6 +13,7 @@ from app.api.v1.module_ym_app_admin.user_manage.services.user_log_query_service 
     TerminalUserLogService,
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
+    TerminalAdminDashboardOutSchema,
     TerminalBrowseLogQueryParam,
     TerminalFavoriteLogQueryParam,
     TerminalLoginLogQueryParam,
@@ -20,7 +21,8 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalShareLogQueryParam,
     TerminalUserAdminOutSchema,
     TerminalUserAdminUpdateSchema,
-    TerminalDashboardOutSchema,
+    TerminalUserStatusActionInSchema,
+    TerminalUserStatusActionOutSchema,
     TerminalUserDetailOutSchema,
     TerminalUserQueryParam,
 )
@@ -89,7 +91,7 @@ async def terminal_user_admin_detail_controller(
     "/user/{id}/dashboard",
     summary="终端用户业务数据看板（运营端）",
     description="需权限 `module_terminal:user:detail`。",
-    response_model=ResponseSchema[TerminalDashboardOutSchema],
+    response_model=ResponseSchema[TerminalAdminDashboardOutSchema],
 )
 async def terminal_user_admin_dashboard_controller(
     id: Annotated[int, Path(description="终端用户主键 ID")],
@@ -98,6 +100,38 @@ async def terminal_user_admin_dashboard_controller(
     data = await TerminalUserManageService.get_terminal_user_dashboard_service(auth=auth, id=id)
     log.info("运营端查询终端用户业务看板成功 id=%s", id)
     return SuccessResponse(data=data, msg="查询成功")
+
+
+@TerminalAdminRouter.post(
+    "/user/{id}/ban",
+    summary="封禁终端用户（运营端）",
+    description="需权限 `module_terminal:user:update`。将用户状态置为 1（封禁），并阻断 C 端后续访问。",
+    response_model=ResponseSchema[TerminalUserStatusActionOutSchema],
+)
+async def terminal_user_admin_ban_controller(
+    data: TerminalUserStatusActionInSchema,
+    id: Annotated[int, Path(description="终端用户主键 ID")],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:update"]))],
+) -> JSONResponse:
+    result = await TerminalUserManageService.ban_terminal_user_service(auth=auth, id=id)
+    log.info("运营端封禁终端用户成功 id=%s remark=%s", id, data.operator_remark)
+    return SuccessResponse(data=result, msg="封禁成功")
+
+
+@TerminalAdminRouter.post(
+    "/user/{id}/unban",
+    summary="解封终端用户（运营端）",
+    description="需权限 `module_terminal:user:update`。将用户状态恢复为 0（正常）。",
+    response_model=ResponseSchema[TerminalUserStatusActionOutSchema],
+)
+async def terminal_user_admin_unban_controller(
+    data: TerminalUserStatusActionInSchema,
+    id: Annotated[int, Path(description="终端用户主键 ID")],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:user:update"]))],
+) -> JSONResponse:
+    result = await TerminalUserManageService.unban_terminal_user_service(auth=auth, id=id)
+    log.info("运营端解封终端用户成功 id=%s remark=%s", id, data.operator_remark)
+    return SuccessResponse(data=result, msg="解封成功")
 
 
 @TerminalAdminRouter.get(

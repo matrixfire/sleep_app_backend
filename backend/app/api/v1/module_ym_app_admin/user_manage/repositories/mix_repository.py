@@ -1,5 +1,7 @@
 from collections.abc import Sequence
 
+from sqlalchemy import func, select
+
 from app.api.v1.module_system.auth.schema import AuthSchema
 from app.api.v1.module_ym_app_admin.user_manage.models.mix import UserMixItemModel, UserMixModel
 from app.core.base_crud import CRUDBase
@@ -22,6 +24,13 @@ class UserMixCRUD(CRUDBase[UserMixModel, dict, dict]):
             search={"user_id": ("eq", user_id)},
             order_by=[{"id": "desc"}],
         )
+
+    async def count_by_user_id_crud(self, user_id: int) -> int:
+        stmt = select(func.count(UserMixModel.id)).where(
+            UserMixModel.user_id == user_id,
+            UserMixModel.is_deleted == 0,
+        )
+        return int((await self.auth.db.execute(stmt)).scalar() or 0)
 
     async def update_mix_crud(self, id: int, payload: dict) -> UserMixModel:
         return await self.update(id=id, data=payload)

@@ -5,6 +5,15 @@ from app.api.v1.module_ym_app_admin.user_manage.domain.behavior_event import (
     BEHAVIOR_SHARE,
     TerminalBehaviorLogEventService,
 )
+from app.api.v1.module_ym_app_admin.user_manage.schemas.favorite_schema import (
+    FavoriteCreateSchema,
+)
+from app.api.v1.module_ym_app_admin.user_manage.services.favorite_service import (
+    TerminalFavoriteService,
+)
+from app.api.v1.module_ym_app_admin.user_manage.services.history_latest_writer import (
+    HistoryLatestWriterService,
+)
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
     TerminalBrowseLogTriggerSchema,
@@ -48,12 +57,30 @@ class TerminalUserLogTriggerService:
             "category_path": data.category_path,
             "action": data.action,
         }
-        return await TerminalBehaviorLogEventService.set_behavior_log(
+        row_id = await TerminalBehaviorLogEventService.set_behavior_log(
             auth=auth,
             behavior_type=BEHAVIOR_FAVORITE,
             specific_user=auth.user,
             resource_dict=payload,
         )
+        # 兼容旧接口：行为上报同时维护收藏状态表
+        if int(data.action) == 1:
+            await TerminalFavoriteService.favorite_resource_service(
+                auth=auth,
+                data=FavoriteCreateSchema(
+                    resource_type="SOUND",
+                    resource_id=str(data.sound_id),
+                    resource_title=data.sound_name,
+                    resource_cover_url=None,
+                ),
+            )
+        else:
+            await TerminalFavoriteService.unfavorite_resource_service(
+                auth=auth,
+                resource_type="SOUND",
+                resource_id=str(data.sound_id),
+            )
+        return row_id
 
     @classmethod
     async def set_play_log_service(
@@ -70,13 +97,22 @@ class TerminalUserLogTriggerService:
             "sound_name": data.sound_name,
             "channel_name": data.channel_name,
             "category_path": data.category_path,
+            "resource_type": data.resource_type,
+            "resource_id": data.resource_id,
+            "resource_title": data.resource_title,
+            "resource_cover_url": data.resource_cover_url,
+            "category_code": data.category_code,
         }
-        return await TerminalBehaviorLogEventService.set_behavior_log(
+        row_id = await TerminalBehaviorLogEventService.set_behavior_log(
             auth=auth,
             behavior_type=BEHAVIOR_PLAY,
             specific_user=auth.user,
             resource_dict=payload,
         )
+        await HistoryLatestWriterService.upsert_latest_from_behavior(
+            auth=auth, payload=payload, action_type="PLAY"
+        )
+        return row_id
 
     @classmethod
     async def set_browse_log_service(
@@ -90,13 +126,22 @@ class TerminalUserLogTriggerService:
             "sound_name": data.sound_name,
             "channel_name": data.channel_name,
             "category_path": data.category_path,
+            "resource_type": data.resource_type,
+            "resource_id": data.resource_id,
+            "resource_title": data.resource_title,
+            "resource_cover_url": data.resource_cover_url,
+            "category_code": data.category_code,
         }
-        return await TerminalBehaviorLogEventService.set_behavior_log(
+        row_id = await TerminalBehaviorLogEventService.set_behavior_log(
             auth=auth,
             behavior_type=BEHAVIOR_BROWSE,
             specific_user=auth.user,
             resource_dict=payload,
         )
+        await HistoryLatestWriterService.upsert_latest_from_behavior(
+            auth=auth, payload=payload, action_type="BROWSE"
+        )
+        return row_id
 
     @classmethod
     async def set_share_log_service(

@@ -8,6 +8,7 @@ class TerminalMixItemInSchema(BaseModel):
 
     sound_id: int = Field(..., ge=1, description="声音 ID")
     volume: int = Field(default=50, ge=0, le=100, description="音量 0-100")
+    pan: int = Field(default=0, ge=-100, le=100, description="声道平衡 -100(左) ~ 100(右)")
 
 
 class TerminalMixCreateSchema(BaseModel):
@@ -52,6 +53,7 @@ class TerminalMixItemOutSchema(BaseModel):
 
     sound_id: int
     volume: int
+    pan: int
 
 
 class TerminalMixOutSchema(BaseModel):
@@ -62,6 +64,7 @@ class TerminalMixOutSchema(BaseModel):
     bg_image: str | None = None
     user_id: int
     items: list[TerminalMixItemOutSchema]
+    is_favorite: bool = False
     created_time: datetime
     updated_time: datetime
 
@@ -75,3 +78,13 @@ class TerminalMixListItemSchema(BaseModel):
     item_count: int = 0
     created_time: datetime
     updated_time: datetime
+
+
+class TerminalMixListOutSchema(BaseModel):
+    """终端混音列表分页出参。"""
+
+    items: list[TerminalMixListItemSchema] = Field(default_factory=list)
+    total: int = Field(default=0, ge=0)
+    page_no: int = Field(default=1, ge=1)
+    page_size: int = Field(default=10, ge=1)
+    has_next: bool = Field(default=False)

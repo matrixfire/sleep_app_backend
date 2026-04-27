@@ -5,12 +5,14 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.module_ym_app_admin.user_manage.schemas.mix_schema import (
     TerminalMixCreateSchema,
+    TerminalMixListOutSchema,
     TerminalMixOutSchema,
     TerminalMixUpdateSchema,
 )
 from app.api.v1.module_ym_app_admin.user_manage.services.mix_service import TerminalMixService
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import TerminalAuthSchema
 from app.common.response import ResponseSchema, SuccessResponse
+from app.core.base_params import PaginationQueryParam
 from app.core.dependencies import get_current_terminal_user
 
 TerminalMixRouter = APIRouter(prefix="/mix", tags=["终端-混音空间"])
@@ -32,12 +34,15 @@ async def terminal_mix_create_controller(
 @TerminalMixRouter.get(
     "/list",
     summary="我的混音列表",
-    response_model=ResponseSchema[list[dict]],
+    response_model=ResponseSchema[TerminalMixListOutSchema],
 )
 async def terminal_mix_list_controller(
+    page: Annotated[PaginationQueryParam, Depends()],
     auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
 ) -> JSONResponse:
-    data = await TerminalMixService.get_mix_list_service(auth=auth)
+    data = await TerminalMixService.get_mix_list_service(
+        auth=auth, page_no=page.page_no, page_size=page.page_size
+    )
     return SuccessResponse(data=data, msg="查询成功")
 
 

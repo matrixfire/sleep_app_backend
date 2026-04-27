@@ -70,6 +70,8 @@ TERMINAL_ADMIN_USER_MIX_LIST = "/terminal/admin/user/{id}/mix/list"
 TERMINAL_ADMIN_USER_LIST = "/terminal/admin/user/list"
 TERMINAL_ADMIN_USER_DETAIL = "/terminal/admin/user/detail"
 TERMINAL_ADMIN_USER_DASHBOARD = "/terminal/admin/user/{id}/dashboard"
+TERMINAL_ADMIN_USER_BAN = "/terminal/admin/user/{id}/ban"
+TERMINAL_ADMIN_USER_UNBAN = "/terminal/admin/user/{id}/unban"
 TERMINAL_ADMIN_USER_UPDATE = "/terminal/admin/user/update"
 TERMINAL_ADMIN_USER_DELETE = "/terminal/admin/user/delete"
 TERMINAL_ADMIN_USER_AVAILABLE = "/terminal/admin/user/available/setting"
@@ -94,12 +96,16 @@ TERMINAL_DEVICE_UNBIND = "/terminal/device/unbind"
 TERMINAL_DEVICE_LIST = "/terminal/device/list"
 TERMINAL_ADMIN_DEVICE_LIST = "/terminal/admin/device/list"
 TERMINAL_BEHAVIOR_FAVORITE = "/terminal/behavior/favorite"
+TERMINAL_FAVORITE = "/terminal/favorite"
+TERMINAL_FAVORITE_LIST = "/terminal/favorite/list"
 TERMINAL_BEHAVIOR_PLAY = "/terminal/behavior/play"
 TERMINAL_BEHAVIOR_BROWSE = "/terminal/behavior/browse"
 TERMINAL_BEHAVIOR_SHARE = "/terminal/behavior/share"
 TERMINAL_BEHAVIOR_FAVORITE_LIST = "/terminal/behavior/favorite/list"
 TERMINAL_BEHAVIOR_HISTORY_PLAY = "/terminal/behavior/history/play"
 TERMINAL_BEHAVIOR_HISTORY_BROWSE = "/terminal/behavior/history/browse"
+TERMINAL_HISTORY_LIST = "/terminal/history/list"
+TERMINAL_HISTORY_DELETE = "/terminal/history"
 TERMINAL_DAILY_RECOMMEND_TODAY = "/terminal/daily-recommend/today"
 TERMINAL_RECOMMENDATION_TODAY = "/terminal/recommendation/today"
 TERMINAL_ADMIN_RECOMMENDATION = "/terminal/admin/recommendation"
@@ -197,7 +203,10 @@ def test_terminal_mix_crud_and_idor_guardrail(test_client: TestClient) -> None:
         json={
             "mix_name": "Night Focus",
             "bg_image": "https://cdn.example.com/mix-bg.png",
-            "items": [{"sound_id": 11, "volume": 40}, {"sound_id": 22, "volume": 60}],
+            "items": [
+                {"sound_id": 11, "volume": 40, "pan": -20},
+                {"sound_id": 22, "volume": 60, "pan": 30},
+            ],
         },
     )
     assert r_create.status_code == 200, r_create.text
@@ -205,18 +214,46 @@ def test_terminal_mix_crud_and_idor_guardrail(test_client: TestClient) -> None:
     _assert_success_envelope(create_body)
     mix_id = create_body["data"]["id"]
     assert len(create_body["data"]["items"]) == 2
+    assert create_body["data"]["items"][0]["pan"] == -20
+    assert create_body["data"]["items"][1]["pan"] == 30
 
-    r_list = test_client.get(TERMINAL_MIX_LIST, headers=user1_headers)
+    r_list = test_client.get(
+        TERMINAL_MIX_LIST,
+        headers=user1_headers,
+        params={"page_no": 1, "page_size": 10},
+    )
     assert r_list.status_code == 200, r_list.text
     list_body = r_list.json()
     _assert_success_envelope(list_body)
-    assert any(item["id"] == mix_id for item in list_body["data"])
+    assert list_body["data"]["page_no"] == 1
+    assert list_body["data"]["page_size"] == 10
+    assert "total" in list_body["data"]
+    assert any(item["id"] == mix_id for item in list_body["data"]["items"])
 
     r_detail = test_client.get(f"{TERMINAL_MIX}/{mix_id}", headers=user1_headers)
     assert r_detail.status_code == 200, r_detail.text
     detail_body = r_detail.json()
     _assert_success_envelope(detail_body)
     assert detail_body["data"]["mix_name"] == "Night Focus"
+    assert detail_body["data"]["is_favorite"] is False
+
+    r_favorite_mix = test_client.post(
+        TERMINAL_FAVORITE,
+        headers=user1_headers,
+        json={
+            "resource_type": "MIX",
+            "resource_id": str(mix_id),
+            "resource_title": "Night Focus",
+            "resource_cover_url": "https://cdn.example.com/mix-cover.png",
+        },
+    )
+    assert r_favorite_mix.status_code == 200, r_favorite_mix.text
+
+    r_detail_favorited = test_client.get(f"{TERMINAL_MIX}/{mix_id}", headers=user1_headers)
+    assert r_detail_favorited.status_code == 200, r_detail_favorited.text
+    detail_favorited_body = r_detail_favorited.json()
+    _assert_success_envelope(detail_favorited_body)
+    assert detail_favorited_body["data"]["is_favorite"] is True
 
     r_idor = test_client.get(f"{TERMINAL_MIX}/{mix_id}", headers=user2_headers)
     assert r_idor.status_code >= 400
@@ -228,14 +265,14 @@ def test_terminal_mix_crud_and_idor_guardrail(test_client: TestClient) -> None:
         headers=user1_headers,
         json={
             "mix_name": "Night Focus 2",
-            "items": [{"sound_id": 33, "volume": 70}],
+            "items": [{"sound_id": 33, "volume": 70, "pan": 100}],
         },
     )
     assert r_patch.status_code == 200, r_patch.text
     patch_body = r_patch.json()
     _assert_success_envelope(patch_body)
     assert patch_body["data"]["mix_name"] == "Night Focus 2"
-    assert patch_body["data"]["items"] == [{"sound_id": 33, "volume": 70}]
+    assert patch_body["data"]["items"] == [{"sound_id": 33, "volume": 70, "pan": 100}]
 
     r_delete = test_client.delete(f"{TERMINAL_MIX}/{mix_id}", headers=user1_headers)
     assert r_delete.status_code == 200, r_delete.text
@@ -255,10 +292,93 @@ def test_terminal_mix_create_duplicate_sound_ids_validation(test_client: TestCli
         headers=headers,
         json={
             "mix_name": "dup",
-            "items": [{"sound_id": 1, "volume": 20}, {"sound_id": 1, "volume": 80}],
+            "items": [
+                {"sound_id": 1, "volume": 20, "pan": 0},
+                {"sound_id": 1, "volume": 80, "pan": 0},
+            ],
         },
     )
     assert r.status_code == 422
+
+
+def test_terminal_mix_pan_range_validation(test_client: TestClient) -> None:
+    tokens = _login(test_client, f"pytest-mix-pan-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r = test_client.post(
+        TERMINAL_MIX,
+        headers=headers,
+        json={
+            "mix_name": "pan-range",
+            "items": [{"sound_id": 1, "volume": 50, "pan": 101}],
+        },
+    )
+    assert r.status_code == 422
+
+
+def test_terminal_mix_create_limit_50_guardrail(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tokens = _login(test_client, f"pytest-mix-limit-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+
+    async def _fake_count(*_args, **_kwargs):
+        return 50
+
+    monkeypatch.setattr(
+        "app.api.v1.module_ym_app_admin.user_manage.repositories.mix_repository."
+        "UserMixCRUD.count_by_user_id_crud",
+        _fake_count,
+    )
+    r = test_client.post(
+        TERMINAL_MIX,
+        headers=headers,
+        json={
+            "mix_name": "limit-test",
+            "items": [{"sound_id": 1, "volume": 50, "pan": 0}],
+        },
+    )
+    assert r.status_code >= 400
+    body = r.json()
+    assert body.get("success") is False
+    assert "最多可创建 50 个混音作品" in (body.get("msg") or "")
+
+
+def test_terminal_mix_update_transaction_atomicity(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tokens = _login(test_client, f"pytest-mix-atomic-{uuid.uuid4()}")
+    headers = _auth_headers(tokens["access_token"])
+    r_create = test_client.post(
+        TERMINAL_MIX,
+        headers=headers,
+        json={
+            "mix_name": "atomic",
+            "items": [{"sound_id": 11, "volume": 40, "pan": -10}],
+        },
+    )
+    assert r_create.status_code == 200, r_create.text
+    mix_id = r_create.json()["data"]["id"]
+
+    async def _raise_replace_items(*_args, **_kwargs):
+        raise RuntimeError("mock replace failure")
+
+    monkeypatch.setattr(
+        "app.api.v1.module_ym_app_admin.user_manage.services.mix_service."
+        "TerminalMixService._replace_items",
+        _raise_replace_items,
+    )
+    with pytest.raises(RuntimeError):
+        test_client.patch(
+            f"{TERMINAL_MIX}/{mix_id}",
+            headers=headers,
+            json={"items": [{"sound_id": 22, "volume": 80, "pan": 20}]},
+        )
+
+    r_detail = test_client.get(f"{TERMINAL_MIX}/{mix_id}", headers=headers)
+    assert r_detail.status_code == 200, r_detail.text
+    body = r_detail.json()
+    _assert_success_envelope(body)
+    assert body["data"]["items"] == [{"sound_id": 11, "volume": 40, "pan": -10}]
 
 
 def test_terminal_admin_user_mix_list_by_target_user(test_client: TestClient) -> None:
@@ -274,7 +394,7 @@ def test_terminal_admin_user_mix_list_by_target_user(test_client: TestClient) ->
         headers=user1_headers,
         json={
             "mix_name": "admin-view-mix",
-            "items": [{"sound_id": 101, "volume": 55}],
+            "items": [{"sound_id": 101, "volume": 55, "pan": 0}],
         },
     )
     assert r_create.status_code == 200, r_create.text
@@ -1160,15 +1280,142 @@ def test_terminal_admin_user_dashboard_aggregate_by_target_user(test_client: Tes
     body = r_dashboard.json()
     _assert_success_envelope(body)
     data = body["data"]
-    assert data["sleep"]["avg_minutes"] == 480
-    assert data["sleep"]["avg_quality"] == 80
-    assert data["sleep"]["total_minutes"] == 480
-    assert data["focus"]["avg_minutes"] == 30
-    assert data["focus"]["avg_count"] == 1
-    assert data["focus"]["total_minutes"] == 30
-    assert data["meditation"]["avg_minutes"] == 20
-    assert data["meditation"]["avg_count"] == 1
-    assert data["meditation"]["total_minutes"] == 20
+    assert data["user_id"] == user1_id
+    assert data["overview"]["status"] in ("0", "1", "2")
+    assert data["engagement_summary"]["sleep_record_total"] >= 1
+    assert data["engagement_summary"]["focus_record_total"] >= 1
+    assert data["engagement_summary"]["meditation_record_total"] >= 1
+    assert data["interaction_summary"]["favorite_total"] >= 0
+    assert "recent_activity" in data
+
+
+def test_terminal_admin_user_list_filter_by_phone_register_range_status(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    _access_token, terminal_user_id = _login_and_get_terminal_user_id(test_client)
+    phone = f"138{str(uuid.uuid4().int % 10_000_0000).zfill(8)}"
+    patch_me = test_client.put(
+        f"{TERMINAL_ADMIN_USER_UPDATE}/{terminal_user_id}",
+        headers=_auth_headers(admin_token),
+        json={"phone": phone},
+    )
+    assert patch_me.status_code == 200, patch_me.text
+
+    # 先封禁，验证状态筛选
+    r_ban = test_client.post(
+        TERMINAL_ADMIN_USER_BAN.format(id=terminal_user_id),
+        headers=_auth_headers(admin_token),
+        json={"operator_remark": "test"},
+    )
+    assert r_ban.status_code == 200, r_ban.text
+
+    now = datetime.now()
+    start = (now.replace(hour=0, minute=0, second=0, microsecond=0)).strftime("%Y-%m-%d %H:%M:%S")
+    end = (now.replace(hour=23, minute=59, second=59, microsecond=0)).strftime("%Y-%m-%d %H:%M:%S")
+    r_list = test_client.get(
+        TERMINAL_ADMIN_USER_LIST,
+        headers=_auth_headers(admin_token),
+        params={
+            "page_no": 1,
+            "page_size": 50,
+            "phone": phone,
+            "register_time_start": start,
+            "register_time_end": end,
+            "status": "1",
+        },
+    )
+    assert r_list.status_code == 200, r_list.text
+    body = r_list.json()
+    _assert_success_envelope(body)
+    assert any(item.get("id") == terminal_user_id for item in body["data"]["items"])
+
+
+def test_terminal_admin_user_ban_unban_flow(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    _access_token, terminal_user_id = _login_and_get_terminal_user_id(test_client)
+    admin_headers = _auth_headers(admin_token)
+
+    r_ban = test_client.post(
+        TERMINAL_ADMIN_USER_BAN.format(id=terminal_user_id),
+        headers=admin_headers,
+        json={"operator_remark": "ban for test", "ban_reason": "abuse"},
+    )
+    assert r_ban.status_code == 200, r_ban.text
+    ban_body = r_ban.json()
+    _assert_success_envelope(ban_body)
+    assert ban_body["data"]["from_status"] in ("0", "1")
+    assert ban_body["data"]["to_status"] == "1"
+
+    r_detail_banned = test_client.get(
+        f"{TERMINAL_ADMIN_USER_DETAIL}/{terminal_user_id}",
+        headers=admin_headers,
+    )
+    assert r_detail_banned.status_code == 200, r_detail_banned.text
+    assert r_detail_banned.json()["data"]["basic_info"]["status"] == "1"
+
+    r_unban = test_client.post(
+        TERMINAL_ADMIN_USER_UNBAN.format(id=terminal_user_id),
+        headers=admin_headers,
+        json={"operator_remark": "unban for test"},
+    )
+    assert r_unban.status_code == 200, r_unban.text
+    unban_body = r_unban.json()
+    _assert_success_envelope(unban_body)
+    assert unban_body["data"]["to_status"] == "0"
+
+
+def test_terminal_admin_user_ban_unban_reject_canceled_user(test_client: TestClient) -> None:
+    admin_token = _admin_login(test_client)
+    tokens = _login(test_client, f"pytest-ban-cancel-{uuid.uuid4()}")
+    user_headers = _auth_headers(tokens["access_token"])
+    admin_headers = _auth_headers(admin_token)
+    profile = test_client.get(TERMINAL_PROFILE_ME, headers=user_headers)
+    assert profile.status_code == 200, profile.text
+    terminal_user_id = profile.json()["data"]["id"]
+
+    r_cancel = test_client.post(TERMINAL_CANCEL, headers=user_headers)
+    assert r_cancel.status_code == 200, r_cancel.text
+
+    r_ban = test_client.post(
+        TERMINAL_ADMIN_USER_BAN.format(id=terminal_user_id),
+        headers=admin_headers,
+        json={"operator_remark": "ban cancelled user"},
+    )
+    assert r_ban.status_code >= 400
+    assert r_ban.json().get("success") is False
+
+
+def test_terminal_admin_dashboard_partial_failure_degrade(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin_token = _admin_login(test_client)
+    _access_token, terminal_user_id = _login_and_get_terminal_user_id(test_client)
+    target_stmt_key = "count(terminal_feedback.id)"
+    origin = (
+        "app.api.v1.module_ym_app_admin.user_manage.services.dashboard_stats_service."
+        "TerminalDashboardStatsService._scalar_with_new_session"
+    )
+    from app.api.v1.module_ym_app_admin.user_manage.services.dashboard_stats_service import (
+        TerminalDashboardStatsService,
+    )
+
+    original_func = TerminalDashboardStatsService._scalar_with_new_session
+
+    async def _wrapped(*, db, stmt):
+        stmt_text = str(stmt)
+        if target_stmt_key in stmt_text:
+            raise RuntimeError("mock metric failure")
+        return await original_func(db=db, stmt=stmt)
+
+    monkeypatch.setattr(origin, _wrapped)
+
+    r_dashboard = test_client.get(
+        TERMINAL_ADMIN_USER_DASHBOARD.format(id=terminal_user_id),
+        headers=_auth_headers(admin_token),
+    )
+    assert r_dashboard.status_code == 200, r_dashboard.text
+    body = r_dashboard.json()
+    _assert_success_envelope(body)
+    assert body["data"]["interaction_summary"]["feedback_total"] == 0
 
 
 def test_terminal_admin_user_update_unauthorized(test_client: TestClient) -> None:
@@ -1572,6 +1819,205 @@ def test_terminal_behavior_history_play_and_browse_list(test_client: TestClient)
     browse_body = r_browse_history.json()
     _assert_success_envelope(browse_body)
     assert any(item.get("sound_id") == sound_id for item in browse_body["data"]["items"])
+
+
+def test_terminal_history_list_dedup_and_filters(test_client: TestClient) -> None:
+    access_token, _terminal_user_id = _login_and_get_terminal_user_id(test_client)
+    headers = _auth_headers(access_token)
+    sound_id = int(uuid.uuid4().int % 1_000_000) + 1
+
+    r_browse_1 = test_client.post(
+        TERMINAL_BEHAVIOR_BROWSE,
+        headers=headers,
+        json={
+            "sound_id": sound_id,
+            "sound_name": "first-title",
+            "resource_type": "SOUND",
+            "resource_id": str(sound_id),
+            "resource_title": "first-title",
+            "resource_cover_url": "https://cdn.example.com/first.png",
+            "category_code": "scene",
+        },
+    )
+    assert r_browse_1.status_code == 200, r_browse_1.text
+
+    r_browse_2 = test_client.post(
+        TERMINAL_BEHAVIOR_BROWSE,
+        headers=headers,
+        json={
+            "sound_id": sound_id,
+            "sound_name": "second-title",
+            "resource_type": "SOUND",
+            "resource_id": str(sound_id),
+            "resource_title": "second-title",
+            "resource_cover_url": "https://cdn.example.com/second.png",
+            "category_code": "scene",
+        },
+    )
+    assert r_browse_2.status_code == 200, r_browse_2.text
+
+    r_play = test_client.post(
+        TERMINAL_BEHAVIOR_PLAY,
+        headers=headers,
+        json={
+            "sound_id": sound_id,
+            "progress": 88,
+            "duration": 360,
+            "resource_type": "SOUND",
+            "resource_id": str(sound_id),
+            "resource_title": "play-title",
+            "resource_cover_url": "https://cdn.example.com/play.png",
+            "category_code": "scene",
+        },
+    )
+    assert r_play.status_code == 200, r_play.text
+
+    r_history_all = test_client.get(
+        TERMINAL_HISTORY_LIST,
+        headers=headers,
+        params={"page_no": 1, "page_size": 50},
+    )
+    assert r_history_all.status_code == 200, r_history_all.text
+    body_all = r_history_all.json()
+    _assert_success_envelope(body_all)
+    items_all = body_all["data"]["items"]
+    matched = [
+        item
+        for item in items_all
+        if item.get("resource_type") == "SOUND" and item.get("resource_id") == str(sound_id)
+    ]
+    assert len(matched) == 1
+    assert matched[0]["resource_title"] == "play-title"
+    assert matched[0]["resource_cover_url"] == "https://cdn.example.com/play.png"
+    assert matched[0]["last_action_type"] == "PLAY"
+    assert matched[0]["last_play_progress"] == 88
+
+    r_history_browse = test_client.get(
+        TERMINAL_HISTORY_LIST,
+        headers=headers,
+        params={"page_no": 1, "page_size": 50, "action_type": "browse"},
+    )
+    assert r_history_browse.status_code == 200, r_history_browse.text
+    browse_items = r_history_browse.json()["data"]["items"]
+    assert all(item.get("last_action_type") == "BROWSE" for item in browse_items)
+
+    r_history_filter = test_client.get(
+        TERMINAL_HISTORY_LIST,
+        headers=headers,
+        params={"page_no": 1, "page_size": 50, "resource_type": "SOUND"},
+    )
+    assert r_history_filter.status_code == 200, r_history_filter.text
+    filtered_items = r_history_filter.json()["data"]["items"]
+    assert all(item.get("resource_type") == "SOUND" for item in filtered_items)
+
+    r_delete_filter = test_client.delete(
+        TERMINAL_HISTORY_DELETE,
+        headers=headers,
+        params={"resource_type": "SOUND", "resource_id": str(sound_id)},
+    )
+    assert r_delete_filter.status_code == 200, r_delete_filter.text
+
+    r_after = test_client.get(
+        TERMINAL_HISTORY_LIST,
+        headers=headers,
+        params={"page_no": 1, "page_size": 50, "resource_type": "SOUND"},
+    )
+    assert r_after.status_code == 200, r_after.text
+    after_items = r_after.json()["data"]["items"]
+    assert all(item.get("resource_id") != str(sound_id) for item in after_items)
+
+
+def test_terminal_history_latest_upsert_failure_non_blocking(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    access_token, _terminal_user_id = _login_and_get_terminal_user_id(test_client)
+    headers = _auth_headers(access_token)
+
+    async def _raise_upsert(*_args, **_kwargs):
+        raise RuntimeError("mock upsert failure")
+
+    monkeypatch.setattr(
+        "app.api.v1.module_ym_app_admin.user_manage.repositories.history_latest_repository.UserHistoryLatestCRUD.upsert_latest",
+        _raise_upsert,
+    )
+
+    r_browse = test_client.post(
+        TERMINAL_BEHAVIOR_BROWSE,
+        headers=headers,
+        json={"sound_id": int(uuid.uuid4().int % 1_000_000) + 1, "sound_name": "safe-fail"},
+    )
+    assert r_browse.status_code == 200, r_browse.text
+    _assert_success_envelope(r_browse.json())
+
+
+def test_terminal_favorite_restful_flow_and_filter(test_client: TestClient) -> None:
+    access_token, _terminal_user_id = _login_and_get_terminal_user_id(test_client)
+    headers = _auth_headers(access_token)
+    sound_resource_id = str(int(uuid.uuid4().int % 1_000_000) + 1)
+    meditation_resource_id = f"med-{uuid.uuid4().hex[:8]}"
+
+    r_favorite_sound = test_client.post(
+        TERMINAL_FAVORITE,
+        headers=headers,
+        json={
+            "resource_type": "SOUND",
+            "resource_id": sound_resource_id,
+            "resource_title": "Rain Sleep",
+            "resource_cover_url": "https://cdn.example.com/sound-cover.png",
+        },
+    )
+    assert r_favorite_sound.status_code == 200, r_favorite_sound.text
+    _assert_success_envelope(r_favorite_sound.json())
+
+    r_favorite_meditation = test_client.post(
+        TERMINAL_FAVORITE,
+        headers=headers,
+        json={
+            "resource_type": "MEDITATION",
+            "resource_id": meditation_resource_id,
+            "resource_title": "Calm Meditation",
+            "resource_cover_url": "https://cdn.example.com/med-cover.png",
+        },
+    )
+    assert r_favorite_meditation.status_code == 200, r_favorite_meditation.text
+    _assert_success_envelope(r_favorite_meditation.json())
+
+    r_sound_list = test_client.get(
+        TERMINAL_FAVORITE_LIST,
+        headers=headers,
+        params={"page_no": 1, "page_size": 50, "resource_type": "SOUND"},
+    )
+    assert r_sound_list.status_code == 200, r_sound_list.text
+    sound_items = r_sound_list.json()["data"]["items"]
+    assert any(
+        item.get("resource_type") == "SOUND" and item.get("resource_id") == sound_resource_id
+        for item in sound_items
+    )
+
+    r_delete_once = test_client.delete(
+        TERMINAL_FAVORITE,
+        headers=headers,
+        params={"resource_type": "SOUND", "resource_id": sound_resource_id},
+    )
+    assert r_delete_once.status_code == 200, r_delete_once.text
+    assert r_delete_once.json().get("success") is True
+
+    r_delete_twice = test_client.delete(
+        TERMINAL_FAVORITE,
+        headers=headers,
+        params={"resource_type": "SOUND", "resource_id": sound_resource_id},
+    )
+    assert r_delete_twice.status_code == 200, r_delete_twice.text
+    assert r_delete_twice.json().get("success") is True
+
+    r_sound_list_after = test_client.get(
+        TERMINAL_FAVORITE_LIST,
+        headers=headers,
+        params={"page_no": 1, "page_size": 50, "resource_type": "SOUND"},
+    )
+    assert r_sound_list_after.status_code == 200, r_sound_list_after.text
+    sound_items_after = r_sound_list_after.json()["data"]["items"]
+    assert all(item.get("resource_id") != sound_resource_id for item in sound_items_after)
 
 
 def test_terminal_admin_message_unauthorized(test_client: TestClient) -> None:

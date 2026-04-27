@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import datetime
 
 from redis.asyncio.client import Redis
 
@@ -22,9 +23,9 @@ from app.api.v1.module_ym_app_admin.user_manage.repositories.user_repository imp
 )
 from app.api.v1.module_ym_app_admin.user_manage.models.user import TerminalUserModel
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
+    TerminalAdminDashboardOutSchema,
     TerminalUserAdminOutSchema,
     TerminalUserAdminUpdateSchema,
-    TerminalDashboardOutSchema,
     TerminalUserDetailBasicInfoSchema,
     TerminalUserDetailBreathUsageSchema,
     TerminalUserDetailFocusUsageSchema,
@@ -34,6 +35,7 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalUserDetailOutSchema,
     TerminalUserDetailSleepUsageSchema,
     TerminalUserQueryParam,
+    TerminalUserStatusActionOutSchema,
 )
 from app.core.base_schema import BatchSetAvailable
 from app.core.exceptions import CustomException
@@ -258,8 +260,10 @@ class TerminalUserManageService:
         user = await TerminalUserAdminCRUD(auth).get_by_id_crud(id=id)
         if not user:
             raise CustomException(msg="终端用户不存在")
-        dashboard = await TerminalDashboardStatsService.build_dashboard_for_user(db=auth.db, user=user)
-        return TerminalDashboardOutSchema.model_validate(dashboard).model_dump(mode="json")
+        dashboard = await TerminalDashboardStatsService.build_admin_dashboard_for_user(
+            db=auth.db, user=user
+        )
+        return TerminalAdminDashboardOutSchema.model_validate(dashboard).model_dump(mode="json")
 
     @classmethod
     async def update_terminal_user_service(
@@ -311,3 +315,37 @@ class TerminalUserManageService:
             if not u:
                 raise CustomException(msg=f"终端用户 ID {uid} 不存在")
         await crud.set_available_crud(ids=data.ids, status=data.status)
+
+    @classmethod
+    async def ban_terminal_user_service(cls, *, auth: AuthSchema, id: int) -> dict:
+        user = await TerminalUserAdminCRUD(auth).get_by_id_crud(id=id)
+        if not user:
+            raise CustomException(msg="终端用户不存在")
+        if user.status == "2":
+            raise CustomException(msg="已注销用户不支持封禁/解封")
+        from_status = user.status or "0"
+        await TerminalUserAdminCRUD(auth).set_available_crud(ids=[id], status="1")
+        return TerminalUserStatusActionOutSchema(
+            user_id=id,
+            from_status=from_status,
+            to_status="1",
+            effective_at=datetime.now(),
+            operator_id=auth.user.id,
+        ).model_dump(mode="json")
+
+    @classmethod
+    async def unban_terminal_user_service(cls, *, auth: AuthSchema, id: int) -> dict:
+        user = await TerminalUserAdminCRUD(auth).get_by_id_crud(id=id)
+        if not user:
+            raise CustomException(msg="终端用户不存在")
+        if user.status == "2":
+            raise CustomException(msg="已注销用户不支持封禁/解封")
+        from_status = user.status or "0"
+        await TerminalUserAdminCRUD(auth).set_available_crud(ids=[id], status="0")
+        return TerminalUserStatusActionOutSchema(
+            user_id=id,
+            from_status=from_status,
+            to_status="0",
+            effective_at=datetime.now(),
+            operator_id=auth.user.id,
+        ).model_dump(mode="json")

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, Integer, String
+from sqlalchemy import Integer, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base_model import ModelMixin
@@ -56,4 +56,10 @@ class UserMixItemModel(ModelMixin):
         default=50,
         nullable=True,
         comment="音量 0-100，默认 50",
+    )
+    pan: Mapped[int] = mapped_column(
+        SmallInteger,
+        default=0,
+        nullable=False,
+        comment="声道平衡 -100(左) ~ 100(右), 0居中",
     )

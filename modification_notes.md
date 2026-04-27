@@ -302,3 +302,64 @@
   * 新增脚本 `verify_feedback_message_e2e.py`，支持运行时输入 C端 access_token 与 B端 admin_token。
   * 按固定顺序串联 5 步交互：C端提留言 -> B端查列表 -> B端回复 -> C端查消息并提取 FEEDBACK_REPLY -> C端消息已读。
   * 每次请求前后输出完整调试信息（角色、URL、Method、Headers、JSON Body、格式化响应），并内置关键字段提取与断言失败提示。
+
+**[2026-04-27 16:28:00]**
+* Goal: 为 #105/#164 收藏能力验收补充独立 E2E 验证脚本，覆盖登录/收藏/查询/取消全链路。
+* Files Touched: `scripts/verify_favorite_e2e.py`, `modification_notes.md`
+* Action:
+  * 新增 `verify_favorite_e2e.py`，按当前真实接口串联 `wechat登录 -> POST /terminal/behavior/favorite(action=1) -> GET /terminal/behavior/favorite/list -> POST /terminal/behavior/favorite(action=2) -> 再次查询列表`。
+  * 统一输出详细请求/响应日志（角色、URL、Method、Headers、JSON Body、格式化响应）并增加关键断言（收藏出现/取消后移除）。
+
+**[2026-04-27 17:08:00]**
+* Goal: 完成收藏模块 V0.2 升维重构，落地泛型资源收藏状态表与 RESTful 接口，并保持旧行为接口兼容。
+* Files Touched: `backend/app/alembic/versions/20260427170500_upgrade_user_favorite_v02.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/models/favorite.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/favorite_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/favorite_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/favorite_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/favorite_enricher_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/behavior_query_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/user_log_trigger_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/favorite_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/router.py`, `backend/tests/test_terminal.py`, `scripts/verify_favorite_e2e.py`, `modification_notes.md`
+* Action:
+  * 升级 `user_favorite`：新增 `resource_type/resource_id/resource_title/resource_cover_url`，回填历史 `sound_id` 数据并建立 `(user_id, resource_type, resource_id)` 唯一索引。
+  * 新增 RESTful 收藏接口：`POST /terminal/favorite`、`DELETE /terminal/favorite`（Query 参数）、`GET /terminal/favorite/list`（支持 `resource_type` 过滤）。
+  * 重构收藏列表读取为状态表直查；旧 `behavior/favorite` 保持可用，并在行为上报时同步维护状态表以保证兼容。
+  * 新增收藏 RESTful 回归测试与脚本链路升级，实测通过“带快照收藏 -> 查询 -> 取消 -> 再查询”全流程。
+
+**[2026-04-27 17:22:00]**
+* Goal: 完成第二阶段 `is_favorite` 注入闭环，在现有终端资源详情接口中以最小侵入方式接入收藏态返回。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/favorite_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/mix_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/mix_service.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 在收藏类型枚举中新增 `MIX`，支持混音详情收藏态查询。
+  * 为 `TerminalMixOutSchema` 增加 `is_favorite: bool=False` 字段。
+  * 在 `get_mix_detail_service` 中于 DTO 组装后调用 `FavoriteEnricherService.is_favorited(...)` 注入收藏态，不改动原有核心查询流程。
+  * 补充并通过测试：收藏 MIX 前详情 `is_favorite=false`，收藏后再次查询详情 `is_favorite=true`。
+
+**[2026-04-27 17:43:00]**
+* Goal: 完成历史模块 V0.2 升维，落地 `user_history_latest` 聚合状态表与 RESTful 历史接口，并保证高频上报容错不阻断主流程。
+* Files Touched: `backend/app/alembic/versions/20260427173500_add_user_history_latest_table.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/models/history_latest.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/models/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/resource_types.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/favorite_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/history_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/history_latest_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/history_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/history_latest_writer.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/user_log_trigger_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/history_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/__init__.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/router.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/domain/behavior_event.py`, `backend/tests/test_terminal.py`, `scripts/verify_history_e2e.py`, `modification_notes.md`
+* Action:
+  * 新增 `user_history_latest` 表与联合唯一键 `(user_id, resource_type, resource_id)`，并按 `last_action_time`、`action_type`、`resource_type`、`category_code` 补充查询索引。
+  * 新增统一资源类型枚举 `resource_types.py`，让收藏与历史共用同一套 `resource_type` 取值，避免枚举漂移。
+  * 新增历史 RESTful 接口：`GET /terminal/history/list`、`DELETE /terminal/history`，支持 `action_type/resource_type/category_code` 交叉筛选与条件删除/清空。
+  * 在浏览/播放上报后接入 `HistoryLatestWriterService` 容错 upsert；失败仅 `logger.error` 记录，不抛异常给 Controller。
+  * 补充测试覆盖去重排序、筛选、删除、容错不阻断；并新增 `verify_history_e2e.py` 实测“同资源连续上报仅1条且最后时间刷新”链路。
+
+**[2026-04-27 17:46:00]**
+* Goal: 收口历史模块对外契约，明确旧接口废弃状态并补充迁移桥接文档，支撑 C 端核心互动模块 Code Freeze。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/api/behavior_api.py`, `docs/后端项目交接文档.md`, `modification_notes.md`
+* Action:
+  * 将旧历史接口 `GET /terminal/behavior/query/history/play` 与 `GET /terminal/behavior/query/history/browse` 标记为 `deprecated`，并在接口描述中指向 `/terminal/history/list` 新路由。
+  * 在交接文档新增历史模块 V0.2 迁移指南，给出旧新路由映射、桥接期约束与容错策略说明。
+
+**[2026-04-27 18:08:00]**
+* Goal: 启动 B 端 #229/#230 MVP 开发，落地用户 Dashboard 并发聚合、语义化封禁/解封接口与配套测试脚本。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/admin_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/dashboard_stats_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/admin_manage_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/admin_api.py`, `backend/tests/test_terminal.py`, `backend/tests/test_terminal_dashboard_perf.py`, `scripts/verify_admin_user_dashboard_e2e.py`, `modification_notes.md`
+* Action:
+  * 新增 B 端 Dashboard/状态动作 Schema，并扩展用户列表检索参数支持 `register_time_start/register_time_end` 语义化时间区间过滤。
+  * 重构 `dashboard_stats_service`：使用 `asyncio.gather` 并发执行 10+ 项跨表聚合查询；单项查询失败时记录日志并降级为默认值，保证主接口可用。
+  * 新增语义化管理接口 `POST /terminal/admin/user/{id}/ban` 与 `POST /terminal/admin/user/{id}/unban`，并保持状态机护栏（已注销用户不可封禁/解封）。
+  * 补充管理端聚合/筛选/封禁流程测试、降级测试和并发性能守门测试；新增 `verify_admin_user_dashboard_e2e.py` 全链路脚本。
+
+**[2026-04-27 18:18:00]**
+* Goal: 完成混音模块 V0.2 轻量升维，补齐声道参数 pan、作品上限护栏、PATCH 原子事务与分页强类型列表返回。
+* Files Touched: `backend/app/alembic/versions/20260427181000_upgrade_user_mix_v02_pan.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/models/mix.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/schemas/mix_schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/repositories/mix_repository.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/mix_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/mix_api.py`, `backend/tests/test_terminal.py`, `scripts/verify_mix_e2e.py`, `modification_notes.md`
+* Action:
+  * 新增 `user_mix_item.pan`（`SMALLINT`）并在迁移中加入 `-100~100` 范围约束；Schema 层同步新增 `pan` 入参/出参校验。
+  * 列表接口升级为分页强类型返回 `TerminalMixListOutSchema`，并保持已有 `mix_name/bg_image/item_count` 渲染字段。
+  * 新增每用户最多 50 个混音作品护栏，超限抛出明确业务异常。
+  * 在 `update_mix_service` 的“先删后插”流程增加异步事务包裹，防止异常导致中间态空壳。
+  * 补充测试覆盖 `pan` 边界、50 上限、事务原子性回滚，并新增 `verify_mix_e2e.py` 全链路脚本。

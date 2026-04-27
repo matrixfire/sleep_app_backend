@@ -4,6 +4,10 @@ from .behavior_query_service import TerminalBehaviorQueryService
 from .dashboard_stats_service import TerminalDashboardStatsService
 from .breath_service import TerminalBreathPreferenceService, TerminalBreathRecordService
 from .focus_service import TerminalFocusPreferenceService, TerminalFocusRecordService
+from .favorite_enricher_service import FavoriteEnricherService
+from .favorite_service import TerminalFavoriteService
+from .history_latest_writer import HistoryLatestWriterService
+from .history_service import TerminalHistoryService
 from .meditation_service import TerminalMeditationPreferenceService, TerminalMeditationRecordService
 from .mix_service import TerminalMixAdminService, TerminalMixService
 from .nap_service import TerminalNapPreferenceService, TerminalNapRecordService
@@ -30,6 +34,10 @@ __all__ = [
     "TerminalNapRecordService",
     "TerminalFocusPreferenceService",
     "TerminalFocusRecordService",
+    "TerminalFavoriteService",
+    "FavoriteEnricherService",
+    "TerminalHistoryService",
+    "HistoryLatestWriterService",
     "TerminalBreathPreferenceService",
     "TerminalBreathRecordService",
     "TerminalMeditationPreferenceService",

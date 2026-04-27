@@ -10,6 +10,7 @@
 """
 
 from .favorite import UserFavoriteModel
+from .history_latest import UserHistoryLatestModel
 from .log import (
     UserBrowseLogModel,
     UserFavoriteLogModel,
@@ -39,6 +40,7 @@ __all__ = [
     "UserLoginLogModel",
     # 收藏
     "UserFavoriteModel",
+    "UserHistoryLatestModel",
     # 记录
     "UserSleepRecordModel",
     "UserNapRecordModel",

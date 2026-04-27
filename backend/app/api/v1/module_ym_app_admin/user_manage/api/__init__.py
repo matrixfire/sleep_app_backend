@@ -8,6 +8,8 @@ from .client_api import (
     TerminalProfileRouter,
 )
 from .focus_api import TerminalFocusPreferenceRouter, TerminalFocusRecordRouter
+from .favorite_api import TerminalFavoriteRouter
+from .history_api import TerminalHistoryRouter
 from .meditation_api import TerminalMeditationPreferenceRouter, TerminalMeditationRecordRouter
 from .mix_admin_api import TerminalMixAdminRouter
 from .mix_api import TerminalMixRouter
@@ -28,6 +30,8 @@ __all__ = [
     "TerminalNapRecordRouter",
     "TerminalFocusPreferenceRouter",
     "TerminalFocusRecordRouter",
+    "TerminalFavoriteRouter",
+    "TerminalHistoryRouter",
     "TerminalMixRouter",
     "TerminalMixAdminRouter",
     "TerminalBreathPreferenceRouter",

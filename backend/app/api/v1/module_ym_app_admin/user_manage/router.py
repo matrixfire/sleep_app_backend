@@ -9,7 +9,9 @@ from app.api.v1.module_ym_app_admin.user_manage.api import (
     TerminalBreathRecordRouter,
     TerminalBreathPreferenceRouter,
     TerminalFileRouter,
+    TerminalFavoriteRouter,
     TerminalFocusRecordRouter,
+    TerminalHistoryRouter,
     TerminalFocusPreferenceRouter,
     TerminalMixAdminRouter,
     TerminalMixRouter,
@@ -38,6 +40,8 @@ terminal_router.include_router(TerminalBreathRecordRouter)
 terminal_router.include_router(TerminalMeditationPreferenceRouter)
 terminal_router.include_router(TerminalMeditationRecordRouter)
 terminal_router.include_router(TerminalMixAdminRouter)
+terminal_router.include_router(TerminalFavoriteRouter)
+terminal_router.include_router(TerminalHistoryRouter)
 terminal_router.include_router(TerminalBehaviorRouter)
 terminal_router.include_router(TerminalBehaviorQueryRouter)
 terminal_router.include_router(TerminalFileRouter)
