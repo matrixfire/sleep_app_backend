@@ -277,3 +277,28 @@
   * 新增 `recommendation_manage` 独立四层与路由聚合，提供 B 端 CRUD + 列表筛选和 C 端 `GET /terminal/recommendation/today`（未命中返回 `data: null`）。
   * 在 today 查询中实现重复命中逻辑：`repeat_mode=1` 每日命中，`repeat_mode=2` 使用 `DATEDIFF` + `MOD` 判定隔1日命中；多条命中按“跨度小优先、权重次之、id兜底”排序。
   * 新增 Alembic 迁移创建 `terminal_recommendation` 表与索引/约束，并补充测试覆盖 today 优先级与隔1日重复命中/不命中。
+
+**[2026-04-27 14:31:00]**
+* Goal: 完成 `#211` 留言管理 V0.2 升维，支持 C 端上下文字段采集、三态状态机、回复联动消息并即时触达。
+* Files Touched: `backend/app/alembic/versions/20260427143000_upgrade_terminal_feedback_v02.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/models/feedback.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/schemas/client_schema.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/schemas/admin_schema.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/services/client_service.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/services/admin_service.py`, `backend/app/api/v1/module_ym_app_admin/feedback_manage/api/admin_api.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增留言字段 `feedback_type/app_source_path/device_info/reply_content/replied_by/replied_time`，并将状态机迁移为 `UNREAD/READ/REPLIED`（含历史数据映射）。
+  * C 端提交留言支持 `app_source_path` 与 `device_info` 入参与落库，留言查询返回扩展上下文与回复信息。
+  * 新增 B 端 `/{id}/read` 与 `/{id}/reply`，实现单向流转 `UNREAD -> READ -> REPLIED` 且 `REPLIED` 终态不可回退。
+  * 在回复动作中复用 `message_manage` Service 创建 `message_type=FEEDBACK_REPLY` 的定向消息并立即发布。
+
+**[2026-04-27 14:45:00]**
+* Goal: 打通 Windows 环境下 Alembic 迁移执行链路，修复编码崩溃并完成反馈模块升维迁移验证。
+* Files Touched: `backend/app/alembic/env.py`, `modification_notes.md`
+* Action:
+  * 移除 Alembic 启动日志中的 Emoji 输出，新增 `_safe_print` 兼容非 UTF 控制台编码，解决 `UnicodeEncodeError`。
+  * 执行迁移对齐与升级：先 `alembic stamp 20260425190000` 再 `alembic upgrade head`，成功落地 `20260427143000`。
+  * 回归运行反馈专项测试：`2 passed`（`feedback_client_and_admin_flow`、`feedback_unauthorized`）。
+
+**[2026-04-27 15:26:00]**
+* Goal: 为留言-消息跨模块联动提供双角色双向交互 E2E 工具脚本，辅助终端 UI 场景联调验收。
+* Files Touched: `scripts/verify_feedback_message_e2e.py`, `modification_notes.md`
+* Action:
+  * 新增脚本 `verify_feedback_message_e2e.py`，支持运行时输入 C端 access_token 与 B端 admin_token。
+  * 按固定顺序串联 5 步交互：C端提留言 -> B端查列表 -> B端回复 -> C端查消息并提取 FEEDBACK_REPLY -> C端消息已读。
+  * 每次请求前后输出完整调试信息（角色、URL、Method、Headers、JSON Body、格式化响应），并内置关键字段提取与断言失败提示。

@@ -18,16 +18,24 @@ class TerminalFeedbackClientService:
                 "user_id": int(auth.user.id),
                 "content": data.content,
                 "image_url": data.image_url,
-                "status": "PENDING",
+                "feedback_type": (data.feedback_type or "").upper() or None,
+                "app_source_path": data.app_source_path,
+                "device_info": data.device_info,
+                "status": "UNREAD",
             }
         )
         return TerminalFeedbackItemSchema(
             id=row.id,
             content=row.content,
             image_url=row.image_url,
+            feedback_type=row.feedback_type,
+            app_source_path=row.app_source_path,
+            device_info=row.device_info,
             feedback_status=row.status,
+            reply_content=row.reply_content,
             created_time=row.created_time,
             resolved_time=row.resolved_time,
+            replied_time=row.replied_time,
         ).model_dump(mode="json")
 
     @classmethod
@@ -38,9 +46,14 @@ class TerminalFeedbackClientService:
                 id=row.id,
                 content=row.content,
                 image_url=row.image_url,
+                feedback_type=row.feedback_type,
+                app_source_path=row.app_source_path,
+                device_info=row.device_info,
                 feedback_status=row.status,
+                reply_content=row.reply_content,
                 created_time=row.created_time,
                 resolved_time=row.resolved_time,
+                replied_time=row.replied_time,
             ).model_dump(mode="json")
             for row in rows
         ]

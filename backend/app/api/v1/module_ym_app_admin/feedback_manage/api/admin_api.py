@@ -7,6 +7,7 @@ from app.api.v1.module_system.auth.schema import AuthSchema
 from app.api.v1.module_ym_app_admin.feedback_manage.schemas.admin_schema import (
     TerminalFeedbackAdminItemSchema,
     TerminalFeedbackAdminQueryParam,
+    TerminalFeedbackReplySchema,
 )
 from app.api.v1.module_ym_app_admin.feedback_manage.services.admin_service import (
     TerminalFeedbackAdminService,
@@ -39,13 +40,41 @@ async def terminal_feedback_admin_list_controller(
 
 
 @TerminalFeedbackAdminRouter.post(
-    "/{id}/resolve",
-    summary="处理留言为已处理",
+    "/{id}/read",
+    summary="标记留言为已读",
     response_model=ResponseSchema[TerminalFeedbackAdminItemSchema],
+)
+async def terminal_feedback_admin_read_controller(
+    id: Annotated[int, Path(description="留言ID")],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:feedback:manage"]))],
+) -> JSONResponse:
+    data = await TerminalFeedbackAdminService.read_feedback_service(auth=auth, id=id)
+    return SuccessResponse(data=data, msg="操作成功")
+
+
+@TerminalFeedbackAdminRouter.post(
+    "/{id}/reply",
+    summary="回复留言并通知用户",
+    response_model=ResponseSchema[TerminalFeedbackAdminItemSchema],
+)
+async def terminal_feedback_admin_reply_controller(
+    id: Annotated[int, Path(description="留言ID")],
+    body: TerminalFeedbackReplySchema,
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:feedback:manage"]))],
+) -> JSONResponse:
+    data = await TerminalFeedbackAdminService.reply_feedback_service(auth=auth, id=id, data=body)
+    return SuccessResponse(data=data, msg="回复成功")
+
+
+@TerminalFeedbackAdminRouter.post(
+    "/{id}/resolve",
+    summary="处理留言为已处理（兼容旧版）",
+    response_model=ResponseSchema[TerminalFeedbackAdminItemSchema],
+    deprecated=True,
 )
 async def terminal_feedback_admin_resolve_controller(
     id: Annotated[int, Path(description="留言ID")],
     auth: Annotated[AuthSchema, Depends(AuthPermission(["module_terminal:feedback:manage"]))],
 ) -> JSONResponse:
-    data = await TerminalFeedbackAdminService.resolve_feedback_service(auth=auth, id=id)
+    data = await TerminalFeedbackAdminService.read_feedback_service(auth=auth, id=id)
     return SuccessResponse(data=data, msg="处理成功")

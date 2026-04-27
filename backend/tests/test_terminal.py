@@ -86,6 +86,8 @@ TERMINAL_CLIENT_MESSAGE_UNREAD_COUNT = "/terminal/message/unread/count"
 TERMINAL_FEEDBACK = "/terminal/feedback"
 TERMINAL_FEEDBACK_LIST = "/terminal/feedback/list"
 TERMINAL_ADMIN_FEEDBACK_LIST = "/terminal/admin/feedback/list"
+TERMINAL_ADMIN_FEEDBACK_READ = "/terminal/admin/feedback/{id}/read"
+TERMINAL_ADMIN_FEEDBACK_REPLY = "/terminal/admin/feedback/{id}/reply"
 TERMINAL_ADMIN_FEEDBACK_RESOLVE = "/terminal/admin/feedback/{id}/resolve"
 TERMINAL_DEVICE_BIND = "/terminal/device/bind"
 TERMINAL_DEVICE_UNBIND = "/terminal/device/unbind"
@@ -1802,11 +1804,20 @@ def test_terminal_feedback_client_and_admin_flow(test_client: TestClient) -> Non
     r_u1 = test_client.post(
         TERMINAL_FEEDBACK,
         headers=user1_headers,
-        json={"content": "u1 feedback", "image_url": "https://example.com/a.png"},
+        json={
+            "content": "u1 feedback",
+            "image_url": "https://example.com/a.png",
+            "feedback_type": "bug",
+            "app_source_path": "睡眠>森林详情页",
+            "device_info": "iPhone 11 iOS12.2",
+        },
     )
     assert r_u1.status_code == 200, r_u1.text
     u1_feedback_id = r_u1.json()["data"]["id"]
-    assert r_u1.json()["data"]["feedback_status"] == "PENDING"
+    assert r_u1.json()["data"]["feedback_status"] == "UNREAD"
+    assert r_u1.json()["data"]["feedback_type"] == "BUG"
+    assert r_u1.json()["data"]["app_source_path"] == "睡眠>森林详情页"
+    assert r_u1.json()["data"]["device_info"] == "iPhone 11 iOS12.2"
 
     r_u2 = test_client.post(
         TERMINAL_FEEDBACK,
@@ -1833,21 +1844,50 @@ def test_terminal_feedback_client_and_admin_flow(test_client: TestClient) -> Non
     assert any(item["id"] == u1_feedback_id for item in admin_items)
     assert any(item["id"] == u2_feedback_id for item in admin_items)
 
-    r_resolve = test_client.post(
-        TERMINAL_ADMIN_FEEDBACK_RESOLVE.format(id=u1_feedback_id),
+    r_read = test_client.post(
+        TERMINAL_ADMIN_FEEDBACK_READ.format(id=u1_feedback_id),
         headers=admin_headers,
     )
-    assert r_resolve.status_code == 200, r_resolve.text
-    assert r_resolve.json()["data"]["feedback_status"] == "RESOLVED"
+    assert r_read.status_code == 200, r_read.text
+    assert r_read.json()["data"]["feedback_status"] == "READ"
+
+    r_reply = test_client.post(
+        TERMINAL_ADMIN_FEEDBACK_REPLY.format(id=u1_feedback_id),
+        headers=admin_headers,
+        json={"reply_content": "我们已修复并优化体验，感谢反馈"},
+    )
+    assert r_reply.status_code == 200, r_reply.text
+    assert r_reply.json()["data"]["feedback_status"] == "REPLIED"
+    assert r_reply.json()["data"]["reply_content"] == "我们已修复并优化体验，感谢反馈"
+
+    r_reply_again = test_client.post(
+        TERMINAL_ADMIN_FEEDBACK_REPLY.format(id=u1_feedback_id),
+        headers=admin_headers,
+        json={"reply_content": "再次回复"},
+    )
+    assert r_reply_again.status_code >= 400
+    assert r_reply_again.json().get("success") is False
 
     r_filtered = test_client.get(
         TERMINAL_ADMIN_FEEDBACK_LIST,
         headers=admin_headers,
-        params={"page_no": 1, "page_size": 20, "feedback_status": "RESOLVED"},
+        params={"page_no": 1, "page_size": 20, "feedback_status": "REPLIED"},
     )
     assert r_filtered.status_code == 200, r_filtered.text
     filtered_items = r_filtered.json()["data"]["items"]
     assert any(item["id"] == u1_feedback_id for item in filtered_items)
+
+    r_u1_msg_list = test_client.get(
+        TERMINAL_CLIENT_MESSAGE_LIST,
+        headers=user1_headers,
+        params={"page_no": 1, "page_size": 20},
+    )
+    assert r_u1_msg_list.status_code == 200, r_u1_msg_list.text
+    _assert_success_envelope(r_u1_msg_list.json())
+    assert any(
+        item.get("message_type") == "FEEDBACK_REPLY"
+        for item in r_u1_msg_list.json()["data"]["items"]
+    )
 
 
 def test_terminal_device_unauthorized(test_client: TestClient) -> None:

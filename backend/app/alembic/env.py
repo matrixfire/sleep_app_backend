@@ -1,4 +1,5 @@
 import asyncio
+import sys
 from logging.config import fileConfig
 
 from alembic import context
@@ -11,22 +12,31 @@ from app.config.setting import settings
 from app.core.base_model import MappedBase
 from app.utils.import_util import ImportUtil
 
+
+def _safe_print(message: str) -> None:
+    """Print messages safely on terminals with non-UTF8 encoding (e.g. Windows GBK)."""
+    encoding = (getattr(sys.stdout, "encoding", None) or "").lower()
+    if "utf" not in encoding:
+        message = message.encode("ascii", "ignore").decode("ascii")
+    print(message)
+
+
 # 确保 alembic 版本目录存在
 ALEMBIC_VERSION_DIR.mkdir(parents=True, exist_ok=True)
 
 # 清除MappedBase.metadata中的表定义，避免重复注册
 if hasattr(MappedBase, "metadata") and MappedBase.metadata.tables:
-    print(f"🧹 清除已存在的表定义，当前有 {len(MappedBase.metadata.tables)} 个表")
+    _safe_print(f"Clean existing metadata, tables={len(MappedBase.metadata.tables)}")
     # 创建一个新的空metadata对象
     from sqlalchemy import MetaData
 
     MappedBase.metadata = MetaData()
-    print("✅️ 已重置metadata")
+    _safe_print("Metadata reset completed")
 
 # 自动查找所有模型
-print("🔍 开始查找模型...")
+_safe_print("Start scanning models...")
 found_models = ImportUtil.find_models(MappedBase)
-print(f"📊 找到 {len(found_models)} 个有效模型")
+_safe_print(f"Found valid models count={len(found_models)}")
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -107,9 +117,9 @@ def run_migrations_online() -> None:
             if all_empty:
                 # 如果没有实际变更，不生成迁移文件
                 directives[:] = []
-                print("❎️ 未检测到模型变更，不生成迁移文件")
+                _safe_print("No model change detected, skip generating migration file")
             else:
-                print("✅️ 检测到模型变更，生成迁移文件")
+                _safe_print("Model change detected, migration file will be generated")
 
         context.configure(
             connection=connection,
