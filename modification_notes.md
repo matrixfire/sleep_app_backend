@@ -363,3 +363,10 @@
   * 新增每用户最多 50 个混音作品护栏，超限抛出明确业务异常。
   * 在 `update_mix_service` 的“先删后插”流程增加异步事务包裹，防止异常导致中间态空壳。
   * 补充测试覆盖 `pan` 边界、50 上限、事务原子性回滚，并新增 `verify_mix_e2e.py` 全链路脚本。
+
+**[2026-04-28 11:44:00]**
+* Goal: 修正短信验证码发送接口文案，避免“占位实现”描述与真实可实发能力不一致而误导联调。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/api/client_api.py`, `modification_notes.md`
+* Action:
+  * 将 `/terminal/auth/phone/code/send` 的接口描述更新为“支持腾讯云实发，未启用或配置不完整时自动降级日志发送”。
+  * 同步更新控制器英文 docstring，明确真实发送与降级路径。
