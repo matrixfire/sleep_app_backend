@@ -1,3 +1,6 @@
+from fastapi import Request, UploadFile
+
+from app.api.v1.module_common.file.service import FileService
 from app.api.v1.module_ym_app_admin.user_manage.services.dashboard_stats_service import (
     TerminalDashboardStatsService,
 )
@@ -43,6 +46,24 @@ class TerminalUserProfileService:
             raise CustomException(msg="用户未登录", code=10401, status_code=401)
         user = await TerminalUserCRUD(auth).update(id=auth.user.id, data=data)
         return TerminalProfileOutSchema.model_validate(user).model_dump(mode="json")
+
+    @classmethod
+    async def upload_avatar_service(
+        cls,
+        *,
+        auth: TerminalAuthSchema,
+        request: Request,
+        file: UploadFile,
+    ) -> dict:
+        if not auth.user:
+            raise CustomException(msg="用户未登录", code=10401, status_code=401)
+
+        result_dict = await FileService.upload_image_service(base_url=str(request.base_url), file=file)
+        file_url = str(result_dict.get("file_url") or "")
+        avatar_url = file_url.replace("\\", "/")
+
+        await TerminalUserCRUD(auth).update(id=auth.user.id, data={"avatar_url": avatar_url})
+        return {"avatar_url": avatar_url}
 
     @classmethod
     async def get_preference_service(cls, *, auth: TerminalAuthSchema) -> dict:

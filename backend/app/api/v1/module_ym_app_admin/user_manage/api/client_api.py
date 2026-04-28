@@ -282,6 +282,21 @@ async def terminal_profile_me_patch_controller(
     return SuccessResponse(data=data, msg="更新成功")  # "Update successful"
 
 
+@TerminalProfileRouter.post(
+    "/avatar",
+    summary="上传并更新当前终端用户头像",
+    description="一步到位头像上传：上传图片、标准化 URL（反斜杠转正斜杠）、并写入当前用户 avatar_url。",
+    response_model=ResponseSchema[dict],
+)
+async def terminal_profile_avatar_upload_controller(
+    file: UploadFile,
+    request: Request,
+    auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
+) -> JSONResponse:
+    data = await TerminalUserProfileService.upload_avatar_service(auth=auth, request=request, file=file)
+    return SuccessResponse(data=data, msg="头像上传成功")
+
+
 @TerminalProfileRouter.get(
     "/preference",
     summary="当前终端用户首页空间偏好",  # "Current terminal user home space preferences"

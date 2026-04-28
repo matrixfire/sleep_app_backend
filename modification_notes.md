@@ -377,3 +377,11 @@
 * Action:
   * 为 `POST /terminal/auth/logout` 增加 `response_model=ResponseSchema[None]`，让 `/docs` 正确展示统一响应结构而非 `string`。
   * 增加接口 description，明确 `token` 通过请求体传入（不是 Authorization 头）。
+
+**[2026-04-28 15:56:00]**
+* Goal: 实现一步到位的终端头像上传接口，减少前端两次调用复杂度并规避 Windows 反斜杠 URL 问题。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/api/client_api.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/profile_service.py`, `modification_notes.md`
+* Action:
+  * 新增 `POST /terminal/profile/avatar`，接收 `UploadFile` 并走终端 JWT 鉴权。
+  * 在 `profile_service` 新增头像上传服务：复用 `upload_image_service`、执行 `file_url.replace("\\", "/")`、并直接写回当前用户 `avatar_url`。
+  * 接口返回最终 `avatar_url`，实现上传与资料更新一步完成。
