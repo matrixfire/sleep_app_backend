@@ -18,9 +18,27 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
 )
 from app.core.exceptions import CustomException
 
+AVATAR_MAX_SIZE_BYTES = 2 * 1024 * 1024
+
 
 class TerminalUserProfileService:
     """终端用户资料（仅本人）"""
+
+    @staticmethod
+    async def _validate_avatar_file_size(file: UploadFile) -> None:
+        if not file:
+            raise CustomException(msg="请选择要上传的文件", status_code=400)
+
+        if file.size is not None:
+            if file.size > AVATAR_MAX_SIZE_BYTES:
+                raise CustomException(msg="头像文件大小不能超过2MB", status_code=400)
+            return
+
+        # 某些客户端不会提供 size，读取前 2MB+1 进行兜底校验后回退游标
+        content = await file.read(AVATAR_MAX_SIZE_BYTES + 1)
+        await file.seek(0)
+        if len(content) > AVATAR_MAX_SIZE_BYTES:
+            raise CustomException(msg="头像文件大小不能超过2MB", status_code=400)
 
     @classmethod
     async def get_dashboard_service(cls, *, auth: TerminalAuthSchema) -> dict:
@@ -57,6 +75,7 @@ class TerminalUserProfileService:
     ) -> dict:
         if not auth.user:
             raise CustomException(msg="用户未登录", code=10401, status_code=401)
+        await cls._validate_avatar_file_size(file)
 
         result_dict = await FileService.upload_image_service(base_url=str(request.base_url), file=file)
         file_url = str(result_dict.get("file_url") or "")

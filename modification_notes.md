@@ -385,3 +385,10 @@
   * 新增 `POST /terminal/profile/avatar`，接收 `UploadFile` 并走终端 JWT 鉴权。
   * 在 `profile_service` 新增头像上传服务：复用 `upload_image_service`、执行 `file_url.replace("\\", "/")`、并直接写回当前用户 `avatar_url`。
   * 接口返回最终 `avatar_url`，实现上传与资料更新一步完成。
+
+**[2026-04-28 16:16:00]**
+* Goal: 为头像一步上传接口增加 2MB 安全上限，降低恶意大文件上传风险且不影响其他上传接口。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/services/profile_service.py`, `modification_notes.md`
+* Action:
+  * 在 `TerminalUserProfileService` 增加头像文件大小校验：超过 2MB 直接返回业务错误（HTTP 400）。
+  * 仅对 `/terminal/profile/avatar` 生效；优先使用 `UploadFile.size`，若缺失则读取前 `2MB+1` 字节兜底判断并重置流游标。
