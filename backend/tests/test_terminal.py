@@ -474,50 +474,23 @@ def test_terminal_profile_preference_get_patch_and_admin_reflect(test_client: Te
     get_body = r_get.json()
     _assert_success_envelope(get_body)
     pref = get_body["data"]
-    for key in (
-        "pref_sound_id",
+    expected_keys = {
         "is_sleep_on",
         "is_nap_on",
         "is_focus_on",
         "is_breath_on",
         "is_meditation_on",
         "is_mix_play_on",
-        "sleep_volume",
-        "nap_volume",
-        "sleep_alarm_url",
-        "sleep_wake_url",
-        "nap_alarm_url",
-        "focus_music_url",
-        "breath_sound_url",
-    ):
-        assert key in pref
+    }
+    assert set(pref.keys()) == expected_keys
 
     patch_payload = {
-        "pref_sound_id": 123,
         "is_sleep_on": 0,
         "is_nap_on": 1,
         "is_focus_on": 1,
         "is_breath_on": 0,
         "is_meditation_on": 1,
         "is_mix_play_on": 0,
-        "sleep_volume": 40,
-        "sleep_alarm_url": "https://cdn.example.com/sleep-alarm.mp3",
-        "sleep_wake_url": "https://cdn.example.com/sleep-wake.mp3",
-        "sleep_alarm_bg": "https://cdn.example.com/sleep-alarm-bg.png",
-        "is_sleep_vibrate_on": 1,
-        "is_sleep_auto_play": 1,
-        "nap_volume": 60,
-        "nap_alarm_url": "https://cdn.example.com/nap-alarm.mp3",
-        "nap_sound_url": "https://cdn.example.com/nap-sound.mp3",
-        "is_nap_vibrate_on": 1,
-        "is_nap_auto_play": 0,
-        "focus_duration": 30,
-        "focus_tag_ids": "1,2,3",
-        "focus_music_url": "https://cdn.example.com/focus.mp3",
-        "breath_duration": 12,
-        "is_breath_sound_on": 1,
-        "is_breath_vibrate_on": 1,
-        "breath_sound_url": "https://cdn.example.com/breath.mp3",
     }
     r_patch = test_client.patch(
         TERMINAL_PROFILE_PREFERENCE,
@@ -544,20 +517,9 @@ def test_terminal_profile_preference_get_patch_and_admin_reflect(test_client: Te
     detail_body = detail.json()
     _assert_success_envelope(detail_body)
     homepage = detail_body["data"]["homepage_preference"]
-    assert homepage["selected_sound_id"] == 123
     assert homepage["sleep_enabled"] is False
     assert homepage["nap_enabled"] is True
     assert homepage["mix_play_enabled"] is False
-
-    usage = detail_body["data"]["function_usage"]
-    assert usage["sleep"]["alarm_url"] == "https://cdn.example.com/sleep-alarm.mp3"
-    assert usage["sleep"]["wake_url"] == "https://cdn.example.com/sleep-wake.mp3"
-    assert usage["sleep"]["vibration_enabled"] is True
-    assert usage["nap"]["alarm_url"] == "https://cdn.example.com/nap-alarm.mp3"
-    assert usage["nap"]["sound_url"] == "https://cdn.example.com/nap-sound.mp3"
-    assert usage["focus"]["music_url"] == "https://cdn.example.com/focus.mp3"
-    assert usage["breath"]["sound_url"] == "https://cdn.example.com/breath.mp3"
-    assert usage["breath"]["vibration_enabled"] is True
 
 
 def test_terminal_profile_preference_patch_boundary_validation(test_client: TestClient) -> None:
@@ -572,21 +534,13 @@ def test_terminal_profile_preference_patch_boundary_validation(test_client: Test
     )
     assert r_flag.status_code == 422
 
-    # 音量超范围
-    r_volume = test_client.patch(
+    # 非白名单字段应拒绝（首页偏好只支持 6 个开关）
+    r_extra = test_client.patch(
         TERMINAL_PROFILE_PREFERENCE,
         headers=headers,
         json={"sleep_volume": 101},
     )
-    assert r_volume.status_code == 422
-
-    # URL 超长（255）
-    r_url = test_client.patch(
-        TERMINAL_PROFILE_PREFERENCE,
-        headers=headers,
-        json={"sleep_alarm_url": "x" * 300},
-    )
-    assert r_url.status_code == 422
+    assert r_extra.status_code == 422
 
 
 def test_terminal_profile_sleep_preference_get_patch(test_client: TestClient) -> None:

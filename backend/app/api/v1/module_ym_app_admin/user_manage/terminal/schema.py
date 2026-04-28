@@ -151,6 +151,46 @@ class TerminalPreferenceOutSchema(BaseModel):
     breath_sound_bg: str | None = Field(default=None, description="呼吸声音背景图")
 
 
+class TerminalHomepagePreferenceSixOutSchema(BaseModel):
+    """终端首页偏好（仅 6 个开关点位）。"""
+
+    is_mix_play_on: int = Field(default=1, description="与其他音乐同时播放开关：0关 1开")
+    is_focus_on: int = Field(default=1, description="专注开关：0关 1开")
+    is_sleep_on: int = Field(default=1, description="睡眠开关：0关 1开")
+    is_nap_on: int = Field(default=1, description="小憩开关：0关 1开")
+    is_breath_on: int = Field(default=1, description="呼吸开关：0关 1开")
+    is_meditation_on: int = Field(default=1, description="冥想开关：0关 1开")
+
+
+class TerminalHomepagePreferenceSixUpdateSchema(BaseModel):
+    """终端首页偏好更新（仅 6 个开关点位）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    is_mix_play_on: int | None = Field(default=None, description="与其他音乐同时播放开关：0关 1开")
+    is_focus_on: int | None = Field(default=None, description="专注开关：0关 1开")
+    is_sleep_on: int | None = Field(default=None, description="睡眠开关：0关 1开")
+    is_nap_on: int | None = Field(default=None, description="小憩开关：0关 1开")
+    is_breath_on: int | None = Field(default=None, description="呼吸开关：0关 1开")
+    is_meditation_on: int | None = Field(default=None, description="冥想开关：0关 1开")
+
+    @field_validator(
+        "is_mix_play_on",
+        "is_focus_on",
+        "is_sleep_on",
+        "is_nap_on",
+        "is_breath_on",
+        "is_meditation_on",
+    )
+    @classmethod
+    def switch_flag_ok(cls, v: int | None) -> int | None:
+        if v is None:
+            return v
+        if v not in (0, 1):
+            raise ValueError("开关字段仅支持 0 或 1")
+        return v
+
+
 class TerminalPreferenceUpdateSchema(BaseModel):
     """终端用户首页空间偏好更新（v0.1）。"""
 

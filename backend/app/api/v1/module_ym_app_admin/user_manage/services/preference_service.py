@@ -21,6 +21,8 @@ from app.api.v1.module_ym_app_admin.user_manage.services.sleep_service import (
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
+    TerminalHomepagePreferenceSixOutSchema,
+    TerminalHomepagePreferenceSixUpdateSchema,
     TerminalPreferenceOutSchema,
     TerminalPreferenceUpdateSchema,
 )
@@ -30,7 +32,14 @@ from app.core.exceptions import CustomException
 class TerminalPreferenceService:
     """终端首页偏好聚合服务（委托到各能力独立服务）。"""
 
-    COMMON_FIELDS = ("pref_sound_id", "is_mix_play_on")
+    HOMEPAGE_SIX_FIELDS = (
+        "is_mix_play_on",
+        "is_focus_on",
+        "is_sleep_on",
+        "is_nap_on",
+        "is_breath_on",
+        "is_meditation_on",
+    )
 
     @staticmethod
     def _to_auth_schema(auth: TerminalAuthSchema) -> AuthSchema:
@@ -54,13 +63,13 @@ class TerminalPreferenceService:
     @classmethod
     async def get_preference_service(cls, *, auth: TerminalAuthSchema) -> dict:
         pref = await cls._ensure_preference_row(auth=auth)
-        return TerminalPreferenceOutSchema.model_validate(pref, from_attributes=True).model_dump(
-            mode="json"
-        )
+        return TerminalHomepagePreferenceSixOutSchema.model_validate(
+            pref, from_attributes=True
+        ).model_dump(mode="json")
 
     @classmethod
     def _extract_payload_by_capability(cls, payload: dict[str, Any]) -> dict[str, Any]:
-        common_payload = {k: v for k, v in payload.items() if k in cls.COMMON_FIELDS}
+        common_payload = {k: v for k, v in payload.items() if k in cls.HOMEPAGE_SIX_FIELDS}
         common_payload.update(TerminalSleepPreferenceService.filter_payload(payload))
         common_payload.update(TerminalNapPreferenceService.filter_payload(payload))
         common_payload.update(TerminalFocusPreferenceService.filter_payload(payload))
@@ -73,16 +82,18 @@ class TerminalPreferenceService:
         cls,
         *,
         auth: TerminalAuthSchema,
-        data: TerminalPreferenceUpdateSchema,
+        data: TerminalHomepagePreferenceSixUpdateSchema | TerminalPreferenceUpdateSchema,
     ) -> dict:
         cls._require_user(auth)
         raw_payload = data.model_dump(exclude_unset=True)
-        payload = cls._extract_payload_by_capability(raw_payload)
+        payload = {k: v for k, v in raw_payload.items() if k in cls.HOMEPAGE_SIX_FIELDS}
+        if not payload:
+            raise CustomException(msg="未提供可更新的首页偏好字段")
         pref_crud = UserPreferenceCRUD(cls._to_auth_schema(auth))
         pref = await pref_crud.update_by_user_id_crud(auth.user.id, payload)
-        return TerminalPreferenceOutSchema.model_validate(pref, from_attributes=True).model_dump(
-            mode="json"
-        )
+        return TerminalHomepagePreferenceSixOutSchema.model_validate(
+            pref, from_attributes=True
+        ).model_dump(mode="json")
 
     @classmethod
     async def get_sleep_preference_service(cls, *, auth: TerminalAuthSchema) -> dict:

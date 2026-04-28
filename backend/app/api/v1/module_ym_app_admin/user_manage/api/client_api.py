@@ -20,8 +20,8 @@ from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalBrowseLogTriggerSchema,
     TerminalDashboardOutSchema,
     TerminalFavoriteLogTriggerSchema,
-    TerminalPreferenceOutSchema,
-    TerminalPreferenceUpdateSchema,
+    TerminalHomepagePreferenceSixOutSchema,
+    TerminalHomepagePreferenceSixUpdateSchema,
     TerminalPlayLogTriggerSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
@@ -300,7 +300,7 @@ async def terminal_profile_avatar_upload_controller(
 @TerminalProfileRouter.get(
     "/preference",
     summary="当前终端用户首页空间偏好",  # "Current terminal user home space preferences"
-    response_model=ResponseSchema[TerminalPreferenceOutSchema],
+    response_model=ResponseSchema[TerminalHomepagePreferenceSixOutSchema],
 )
 async def terminal_profile_preference_get_controller(
     auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
@@ -315,11 +315,11 @@ async def terminal_profile_preference_get_controller(
 @TerminalProfileRouter.patch(
     "/preference",
     summary="更新当前终端用户首页空间偏好",  # "Update current terminal user space preferences"
-    response_model=ResponseSchema[TerminalPreferenceOutSchema],
+    response_model=ResponseSchema[TerminalHomepagePreferenceSixOutSchema],
 )
 async def terminal_profile_preference_patch_controller(
     auth: Annotated[TerminalAuthSchema, Depends(get_current_terminal_user)],
-    body: TerminalPreferenceUpdateSchema,
+    body: TerminalHomepagePreferenceSixUpdateSchema,
 ) -> JSONResponse:
     """
     Update user's home space preferences.

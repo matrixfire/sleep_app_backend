@@ -12,6 +12,7 @@ from app.api.v1.module_ym_app_admin.user_manage.repositories.user_repository imp
 )
 from app.api.v1.module_ym_app_admin.user_manage.terminal.schema import (
     TerminalAuthSchema,
+    TerminalHomepagePreferenceSixUpdateSchema,
     TerminalPreferenceUpdateSchema,
     TerminalProfileOutSchema,
     TerminalProfileUpdateSchema,
@@ -93,7 +94,7 @@ class TerminalUserProfileService:
         cls,
         *,
         auth: TerminalAuthSchema,
-        data: TerminalPreferenceUpdateSchema,
+        data: TerminalHomepagePreferenceSixUpdateSchema | TerminalPreferenceUpdateSchema,
     ) -> dict:
         return await TerminalPreferenceService.update_preference_service(auth=auth, data=data)
 

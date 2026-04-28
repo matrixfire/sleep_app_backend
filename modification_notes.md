@@ -392,3 +392,11 @@
 * Action:
   * 在 `TerminalUserProfileService` 增加头像文件大小校验：超过 2MB 直接返回业务错误（HTTP 400）。
   * 仅对 `/terminal/profile/avatar` 生效；优先使用 `UploadFile.size`，若缺失则读取前 `2MB+1` 字节兜底判断并重置流游标。
+
+**[2026-04-28 16:52:00]**
+* Goal: 将 `/terminal/profile/preference` 收敛为首页 6 个开关点位，避免返回与更新无关偏好字段。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/terminal/schema.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/preference_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/services/profile_service.py`, `backend/app/api/v1/module_ym_app_admin/user_manage/api/client_api.py`, `backend/tests/test_terminal.py`, `modification_notes.md`
+* Action:
+  * 新增 6 点位专用请求/响应 Schema，并将 `/terminal/profile/preference` 的路由入参与 `response_model` 切换到该模型。
+  * 调整偏好聚合服务仅读写 `is_mix_play_on/is_focus_on/is_sleep_on/is_nap_on/is_breath_on/is_meditation_on`，并补充空更新校验。
+  * 更新终端偏好测试，断言该接口只返回 6 个字段且非白名单字段提交返回 422。
