@@ -370,3 +370,10 @@
 * Action:
   * 将 `/terminal/auth/phone/code/send` 的接口描述更新为“支持腾讯云实发，未启用或配置不完整时自动降级日志发送”。
   * 同步更新控制器英文 docstring，明确真实发送与降级路径。
+
+**[2026-04-28 15:12:00]**
+* Goal: 修复 `/terminal/auth/logout` 在 Swagger 中返回类型不明确的问题，降低前端联调歧义。
+* Files Touched: `backend/app/api/v1/module_ym_app_admin/user_manage/api/client_api.py`, `modification_notes.md`
+* Action:
+  * 为 `POST /terminal/auth/logout` 增加 `response_model=ResponseSchema[None]`，让 `/docs` 正确展示统一响应结构而非 `string`。
+  * 增加接口 description，明确 `token` 通过请求体传入（不是 Authorization 头）。

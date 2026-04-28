@@ -179,6 +179,8 @@ async def terminal_refresh_token_controller(
 @TerminalAuthRouter.post(
     "/logout",
     summary="终端用户退出",  # "Terminal user logout"
+    description="终端用户退出登录。token 通过请求体传入（非 Authorization 头）。",
+    response_model=ResponseSchema[None],
 )
 async def terminal_logout_controller(
     payload: LogoutPayloadSchema,
